@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from app.common.errors import AppError
@@ -109,5 +110,16 @@ async def _execute(task_id: int) -> None:
 
 @celery_app.task(name="app.workers.task_worker.execute_task", bind=True, max_retries=0)
 def execute_task(self, task_id: int) -> None:
-    """Celery 入口；内部驱动异步链路。"""
-    asyncio.run(_execute(task_id))
+    """Celery 入口；内部驱动异步链路。
+
+    eager 模式下本函数被 FastAPI 的 async 端点内联调用，当前线程已有运行中的
+    事件循环，直接 asyncio.run 会失败。此时改用独立线程跑新循环；正常 Worker
+    进程无运行中循环，走标准 asyncio.run。
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        asyncio.run(_execute(task_id))
+    else:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(asyncio.run, _execute(task_id)).result()

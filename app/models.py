@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from sqlalchemy import (
-    BIGINT, DATETIME, DECIMAL, INT, JSON, SMALLINT, STRING, VARCHAR, Index,
+    BIGINT, DATETIME, DECIMAL, INT, JSON, SMALLINT, TEXT, VARCHAR, Index,
     UniqueConstraint, ForeignKey, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -92,5 +92,5 @@ class DocumentChunk(Base):
     user_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("users.id"))
     file_key: Mapped[str] = mapped_column(VARCHAR(255))
     chunk_index: Mapped[int] = mapped_column(INT)
-    content: Mapped[str] = mapped_column(STRING)
+    content: Mapped[str] = mapped_column(TEXT)
     embedding: Mapped[list | None] = mapped_column(JSON, nullable=True)

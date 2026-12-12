@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     vector_backend: Literal["local", "analyticdb"] = "local"
     provider_mode: Literal["mock", "live"] = "mock"
 
+    # 本地开发：Celery 内联执行（无需 Redis Broker/Worker）。生产保持 False。
+    celery_eager: bool = False
+
     # 任务
     task_max_runtime: int = Field(default=600, gt=0)
     task_poll_interval_ms: int = 2000

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
@@ -19,6 +20,16 @@ app = FastAPI(
 )
 
 install_exception_handlers(app)
+
+# 本地前端（H5 5173 / 小程序 / App）跨源调用；生产改为配置白名单域名。
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(api_router)
 
 # 本地上传文件的静态访问（生产走 OSS CDN）

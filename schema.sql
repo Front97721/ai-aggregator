@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS document_chunks (
 -- $2b$12$ 前缀为 bcrypt；如需更换用 passlib 重新生成
 INSERT IGNORE INTO users (id, phone, email, password_hash, status, tier)
 VALUES (1, '13800000000', 'demo@example.com',
-        '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5.GyM7KQq6D.e', 1, 'free');
+        '$2b$12$k3C5mMIAN80MVXoQUxYEO./sD4i1eqbDlzuI7/zSe04imf.eKldBq', 1, 'free');
 
 -- 演示账号初始配额
 INSERT IGNORE INTO user_quotas (user_id, capability, remaining) VALUES

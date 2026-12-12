@@ -2,6 +2,10 @@
 export const API_BASE: string = 'http://localhost:8000/api/v1'
 export const WS_BASE: string = 'ws://localhost:8000/api/v1'
 
+/** MVP 演示账号：无独立登录页时自动换取 JWT（生产改为正式登录页）。 */
+export const DEMO_PHONE: string = '13800000000'
+export const DEMO_PASSWORD: string = '123456'
+
 /** 错误码 → 统一中文提示（7.3：禁止直接展示后端英文错误）。 */
 export const ERROR_MESSAGES: Record<string, string> = {
   AUTH_REQUIRED: '请先登录',

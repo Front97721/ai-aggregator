@@ -1,5 +1,7 @@
-import { createApp } from 'vue'
+import { createSSRApp } from 'vue'
 import App from './App.vue'
 
-const app = createApp(App)
-app.mount('#app')
+export function createApp() {
+  const app = createSSRApp(App)
+  return { app }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "AI 能力聚合",
+  "appid": "__UNI__AIAGG001",
+  "description": "一个入口，汇聚常用 AI 能力",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "h5": {
+    "devServer": {
+      "port": 5173,
+      "host": "127.0.0.1"
+    },
+    "title": "AI 能力聚合"
+  }
+}

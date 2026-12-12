@@ -23,4 +23,7 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     task_track_started=True,
+    # 本地开发无 Redis 时内联执行任务，避免任务永久 queued。
+    task_always_eager=settings.celery_eager,
+    task_eager_propagates=False,
 )

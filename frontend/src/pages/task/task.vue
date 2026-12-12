@@ -31,7 +31,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onLoad, onUnload, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import ModelSelector from '../../components/ModelSelector.vue'
 import { getModelsCached, request, ApiError } from '../../api/request'
 import type { ModelItem, TaskView, CreateTaskResult } from '../../api/types'

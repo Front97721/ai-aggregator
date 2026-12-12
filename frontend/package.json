@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@dcloudio/uni-cli-shared": "3.0.0-4020920240930001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-4020920240930001",
     "typescript": "^5.4.5",
     "vite": "^5.2.0"
   }

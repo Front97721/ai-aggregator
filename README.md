@@ -2,21 +2,25 @@
 
 依据《AI聚合APP-技术规格说明书》v1.0 生成的可运行代码骨架。后端为 Python + FastAPI，前端为 uni-app + TypeScript。默认使用 Mock Provider，**无需真实供应商密钥即可端到端跑通 5 项 MVP 能力**。
 
+前后端已在本机实测联调通过：首页 → 模型选择器（读后端模型列表）→ 提交生成任务 → 轮询出结果。
+
 ## 目录结构与文档对照
 
 ```
 ai-aggregator/
-├── schema.sql                   # 文档 5.1 六张表的 MySQL DDL
+├── schema.sql                   # 文档 5.1 六张表的 MySQL DDL（含演示账号）
 ├── providers.config.yaml        # 文档 4.3 模型与双轨路由配置
 ├── docker-compose.yml           # 本地 MySQL 8.0 + Redis
+├── .env.example                 # 环境变量样例（复制为 .env，禁止入库）
+├── requirements.txt
 ├── app/
-│   ├── main.py                  # 文档 4.1 FastAPI 入口
+│   ├── main.py                  # 文档 4.1 FastAPI 入口（含 CORS 中间件）
 │   ├── config.py                # Pydantic Settings 配置加载
 │   ├── database.py / models.py / schemas.py
 │   ├── common/                  # errors(6.3) / deps / middleware
 │   ├── providers/               # 文档 4.2 Provider 抽象层 + 四类 Mock 实现
 │   │   ├── base.py              # Provider / ProviderInput / ProviderOutput / ModelInfo
-│   │   ├── registry.py          # get_provider / list_models
+│   │   ├── registry.py          # get_provider / list_models / resolve_provider
 │   │   └── {text,image,audio,document}/  # 各能力 Provider
 │   ├── domain/
 │   │   ├── router/router.py     # 文档 4.3 双轨选择 + 故障转移
@@ -28,8 +32,14 @@ ai-aggregator/
 │   ├── api/                     # 文档 6.2 全部接口
 │   └── workers/                 # 文档 3.3 异步任务链路（Celery）
 └── frontend/                    # uni-app + TypeScript 前端骨架
+    ├── index.html               # H5 入口
+    ├── vite.config.ts           # 注册 uni() 插件（uni-app 编译必需）
+    ├── package.json / package-lock.json
     └── src/
-        ├── api/request.ts       # 请求封装 + 模型列表缓存
+        ├── manifest.json        # uni-app 应用配置（必须在 src 下）
+        ├── pages.json           # 页面注册
+        ├── main.ts              # createSSRApp + createApp 导出
+        ├── api/request.ts       # 请求封装 + 演示账号自动登录 + 模型列表缓存
         ├── utils/stream.ts      # 文档 7.3 分端流式适配（H5/小程序/App）
         ├── utils/poller.ts      # 文档 7.2 三段式任务轮询
         ├── components/ModelSelector.vue  # 文档 7.2 模型选择器
@@ -38,56 +48,90 @@ ai-aggregator/
 
 ## 本地启动
 
-### 1. 启动基础设施
+### 路径 A：无 Docker / 无 Redis（本机实测通过，推荐快速验证）
+
+适合本机已有 MySQL、或不想启动 Docker daemon 的情况。核心是 `CELERY_EAGER=true`：Celery 任务在 FastAPI 进程内内联执行，**无需 Redis Broker 也无需单独启动 Worker**。
+
+1. 准备数据库（本机 MySQL 8.0，按实际账号调整）：
 
 ```bash
-docker compose up -d          # MySQL 8.0 + Redis，自动导入 schema.sql
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS ai_aggregator DEFAULT CHARSET utf8mb4"
+mysql -u root -p ai_aggregator < schema.sql
 ```
 
-### 2. 启动后端
+2. 安装依赖并配置 `.env`：
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+.venv\Scripts\activate            # Windows；Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env           # 本地默认值即可跑通，无需改
-uvicorn app.main:app --reload --port 8000
+cp .env.example .env
 ```
 
-### 3. 启动异步 Worker（另开终端）
+编辑 `.env`，至少确认以下项与本机一致：
+
+```
+DATABASE_URL=mysql+pymysql://root:123456@127.0.0.1:3306/ai_aggregator?charset=utf8mb4
+CELERY_EAGER=true
+PROVIDER_MODE=mock
+```
+
+3. 启动后端：
 
 ```bash
-source .venv/bin/activate
-celery -A app.workers.celery_app.celery_app worker --loglevel=info
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### 4. 启动前端
+4. 启动前端（另开终端）：
 
 ```bash
 cd frontend
 npm install
-npm run dev:h5                # 或 dev:mp-weixin / dev:app
+npm run dev:h5        # 默认 http://127.0.0.1:5173/
 ```
+
+前端 `request.ts` 会在首次请求时用演示账号自动换取 token（并发请求已做去重），因此**无需手动登录**；后端 `main.py` 已配置 CORS，允许 5173 端口跨源调用。
+
+### 路径 B：Docker Compose 完整链路（异步队列）
+
+```bash
+docker compose up -d            # MySQL 8.0 + Redis，自动导入 schema.sql
+cp .env.example .env            # 保持 CELERY_EAGER=false（默认值）
+```
+
+后端安装与启动同路径 A 第 2、3 步，但**需要另开终端启动 Worker**：
+
+```bash
+celery -A app.workers.celery_app.celery_app worker --loglevel=info
+```
+
+前端启动同路径 A 第 4 步。
 
 ## 验证方式
 
-后端启动后访问 `http://localhost:8000/docs` 查看 Swagger 接口文档。
+- Swagger 接口文档：`http://127.0.0.1:8000/docs`（共 11 个接口）
+- 前端页面：`http://127.0.0.1:5173/`，首页点「文生图」进入创作页，模型选择器应显示 3 个模型及成本档位
 
 ```bash
 # 登录（演示账号 13800000000 / 123456）
-curl -X POST http://localhost:8000/api/v1/auth/login \
+curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"phone":"13800000000","password":"123456"}'
 
 # 拿到的 token 替换 <TOKEN> 后查询模型列表
-curl http://localhost:8000/api/v1/models?capability=image.text2img \
+curl "http://127.0.0.1:8000/api/v1/models?capability=image.text2img" \
   -H "Authorization: Bearer <TOKEN>"
 
-# 创建文生图任务（异步，需 Worker 运行）
-curl -X POST http://localhost:8000/api/v1/tasks \
+# 创建文生图任务
+curl -X POST http://127.0.0.1:8000/api/v1/tasks \
   -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
   -d '{"capability":"image.text2img","modelId":"model-b-lite","input":{"prompt":"赛博朋克风格的猫"},"async":true}'
+
+# 查询任务结果（路径 A 内联执行，约 0.5 秒后即可看到 succeeded）
+curl http://127.0.0.1:8000/api/v1/tasks/1 -H "Authorization: Bearer <TOKEN>"
 ```
+
+> Mock Provider 返回的图片/文件地址是 `cdn.example.com` 假 URL，结果页图片不会显示属预期；接入真实供应商后即可看到实际产物。
 
 ## 从 Mock 切换到真实供应商
 
@@ -105,3 +149,5 @@ curl -X POST http://localhost:8000/api/v1/tasks \
 - **RAG 阶段二**：分块数达 1 万时把 `VECTOR_BACKEND` 切到 `analyticdb` 并实现对应类。
 - **并发与事务**：配额预扣在生产需加 `SELECT ... FOR UPDATE` 行锁或 Redis 原子扣减，避免超扣。
 - **对象存储**：配置 OSS 后上传自动走对象存储 + CDN，未配置时落本地 `uploads/`。
+- **认证**：前端演示账号自动登录（`ensureToken`）必须替换为正式登录/注册页与 token 刷新机制。
+- **CORS 与队列**：`main.py` 当前 `allow_origins=["*"]` 仅用于本地；生产改配置白名单域名，并保持 `CELERY_EAGER=false` 走真实异步队列。
