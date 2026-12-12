@@ -2,7 +2,7 @@
 import { reactive, ref } from 'vue'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
-import { ensureToken } from '../../api/request'
+import { ApiError, ensureToken } from '../../api/request'
 import { streamChat } from '../../utils/stream'
 
 interface Message { id: number; role: 'user' | 'assistant'; content: string; streaming?: boolean }
@@ -46,8 +46,9 @@ async function send() {
         }
       }
     )
-  } catch {
-    aiMsg.content = '连接失败，请稍后重试'
+  } catch (e) {
+    const expired = e instanceof ApiError && e.code === 'AUTH_REQUIRED'
+    aiMsg.content = expired ? '登录已过期，请重新登录' : '连接失败，请稍后重试'
     aiMsg.streaming = false
     sending.value = false
   }

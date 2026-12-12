@@ -17,7 +17,7 @@ ai-aggregator/
 │   ├── main.py                  # 文档 4.1 FastAPI 入口（含 CORS 中间件）
 │   ├── config.py                # Pydantic Settings 配置加载
 │   ├── database.py / models.py / schemas.py
-│   ├── common/                  # errors(6.3) / deps / middleware
+│   ├── common/                  # errors(6.3) / deps / middleware / token_blacklist
 │   ├── providers/               # 文档 4.2 Provider 抽象层 + 四类 Mock 实现
 │   │   ├── base.py              # Provider / ProviderInput / ProviderOutput / ModelInfo
 │   │   ├── registry.py          # get_provider / list_models / resolve_provider
@@ -40,7 +40,9 @@ ai-aggregator/
         ├── pages.json           # 页面注册（首页为创作页）
         ├── main.ts              # createSSRApp + createApp 导出
         ├── App.vue              # 全局深色青绿主题与通用类
-        ├── api/request.ts       # 请求封装 + 演示账号自动登录 + 模型列表缓存
+        ├── api/request.ts       # 请求封装 + JWT 注入 + 401 拦截 + 模型列表缓存
+        ├── api/auth.ts          # 登录 / 注册 / 当前用户 / 退出登录
+        ├── utils/validate.ts    # 登录表单纯函数校验与账号脱敏
         ├── utils/stream.ts      # 文档 7.3 分端流式适配（H5/小程序/App）
         ├── utils/poller.ts      # 文档 7.2 三段式任务轮询
         ├── data/capabilities.ts # 能力清单（创作卡片/常用工具/工具分组共用）
@@ -56,7 +58,8 @@ ai-aggregator/
             ├── assets/          # 素材与作品
             ├── profile/         # 我的
             ├── task/            # 三段式能力执行页
-            └── chat/            # 备用简易对话页
+            ├── chat/            # 备用简易对话页
+            └── login/           # 登录 / 注册页（深色青绿，含演示体验）
 ```
 
 ## UI 框架（对应 5 张设计稿）
@@ -66,6 +69,16 @@ ai-aggregator/
 - **图标**：`icons.ts` 把 41 个 24×24 线性 SVG 预编码为 base64 data URI，`Icon.vue` 用 CSS 背景图渲染——uni-app 的 `<image>` 会规范化 `src`，data URI 会被改写，因此不能用 `<image>`。另附 `ICONS_TEAL` 选中态。
 - **能力数据**：`data/capabilities.ts` 是唯一数据源，`enabled` 标记后端已接入的 5 项 MVP 能力；未接入项展示入口但点击提示「即将开放」，不发无效请求。
 - **真实联通**：AI 助手页复用 `stream.ts` 调后端 SSE 接口，结果卡片同步更新；创作/工具页点击已接入能力跳转 `task.vue` 三段式执行页。
+
+## 登录与认证（已实现并实测）
+
+- **登录页** `pages/login/login.vue`：登录 / 注册双 Tab，支持手机号或邮箱；密码显示切换、协议勾选、中文错误提示；底部「演示体验」可一键填充 `13800000000 / 123456` 或直接一键登录。
+- **表单校验**：`utils/validate.ts` 为纯函数（手机号正则、邮箱正则、密码 6–64 位、两次密码一致、账号脱敏），前后端口径一致，已跑 12 项确定性单测。
+- **登录态链路**：`api/auth.ts` 调 `/auth/login`、`/auth/register`、`/auth/me`、`/auth/logout`；`api/request.ts` 统一注入 `Authorization: Bearer <JWT>`，401 时清本地 token 与用户缓存并跳登录页（不再静默使用演示账号自动登录）。
+- **应用级守卫**：`App.vue` 的 `onShow` 检查 token，未登录直接 `reLaunch` 到登录页并带上原页面路径；登录页 `onLoad` 若已有 token 会先调 `/auth/me` 校验有效性，有效则直接进入应用。
+- **退出登录**：「我的」页弹窗确认 → `POST /auth/logout`。JWT 携带 `jti`，服务端在 `common/token_blacklist.py`（单进程内存版）登记撤销，`get_current_user` 校验后该 token 及其业务请求立即 401；重复登出幂等。
+- **真实数据展示**：「我的」页显示服务端用户（脱敏账号、ID、档位）与 `/me/quota` 的真实剩余额度及进度条。
+- **错误码**：`INVALID_CREDENTIALS` / `INVALID_PARAMS` / `ACCOUNT_EXISTS` / `ACCOUNT_DISABLED` 均由后端统一映射，前端 `config.ts` 转中文提示，不展示后端英文细节。
 
 ## 本地启动
 
@@ -111,7 +124,7 @@ npm install
 npm run dev:h5        # 默认 http://127.0.0.1:5173/
 ```
 
-前端 `request.ts` 会在首次请求时用演示账号自动换取 token（并发请求已做去重），因此**无需手动登录**；后端 `main.py` 已配置 CORS，允许 5173 端口跨源调用。
+打开前端会先进入登录页：可用演示账号 `13800000000 / 123456`（点「一键登录」），或切到「注册」新建账号；登录后自动进入创作页。后端 `main.py` 已配置 CORS，允许 5173 端口跨源调用。
 
 ### 路径 B：Docker Compose 完整链路（异步队列）
 
@@ -130,8 +143,11 @@ celery -A app.workers.celery_app.celery_app worker --loglevel=info
 
 ## 验证方式
 
-- Swagger 接口文档：`http://127.0.0.1:8000/docs`（共 11 个接口）
-- 前端页面：`http://127.0.0.1:5173/`，依次点击底部 5 个 Tab 核对创作 / 工具 / AI 助手 / 素材与作品 / 我的
+- Swagger 接口文档：`http://127.0.0.1:8000/docs`（共 13 个接口）
+- 未登录访问 `http://127.0.0.1:5173/` 会自动跳到登录页；点「一键登录」进入创作页
+- 依次点击底部 5 个 Tab 核对创作 / 工具 / AI 助手 / 素材与作品 / 我的；「我的」页显示脱敏账号、档位与真实剩余额度
+- 「我的」页点「退出登录」并确认后回到登录页；该 token 再请求业务接口应返回 401
+- 可切到「注册」新建账号，注册后自动登录并下发 5 项 MVP 能力初始配额
 - 创作页点「文生图」进入 `task.vue`，模型选择器应显示 3 个模型及成本档位
 - AI 助手页输入任意文字发送，应看到后端 SSE 流式返回的文本与更新后的「优化结果」卡片
 
@@ -140,8 +156,20 @@ celery -A app.workers.celery_app.celery_app worker --loglevel=info
 curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"phone":"13800000000","password":"123456"}'
+# 返回 { access_token, token_type, expiresIn: 86400, user: { userId, phone, email, tier, createdAt } }
 
-# 拿到的 token 替换 <TOKEN> 后查询模型列表
+# 拿到的 token 替换 <TOKEN> 后查询当前用户
+curl http://127.0.0.1:8000/api/v1/auth/me -H "Authorization: Bearer <TOKEN>"
+
+# 退出登录（该 token 立即失效）
+curl -X POST http://127.0.0.1:8000/api/v1/auth/logout -H "Authorization: Bearer <TOKEN>"
+
+# 注册新账号（自动登录，可用新 token 继续下列请求）
+curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"13988886666","password":"test1234"}'
+
+# 用有效 token 查询模型列表
 curl "http://127.0.0.1:8000/api/v1/models?capability=image.text2img" \
   -H "Authorization: Bearer <TOKEN>"
 
@@ -172,5 +200,5 @@ curl http://127.0.0.1:8000/api/v1/tasks/1 -H "Authorization: Bearer <TOKEN>"
 - **RAG 阶段二**：分块数达 1 万时把 `VECTOR_BACKEND` 切到 `analyticdb` 并实现对应类。
 - **并发与事务**：配额预扣在生产需加 `SELECT ... FOR UPDATE` 行锁或 Redis 原子扣减，避免超扣。
 - **对象存储**：配置 OSS 后上传自动走对象存储 + CDN，未配置时落本地 `uploads/`。
-- **认证**：前端演示账号自动登录（`ensureToken`）必须替换为正式登录/注册页与 token 刷新机制。
+- **认证**：登录/注册页、JWT 守卫、401 拦截与登出已实现；生产需把单进程内存黑名单换成阿里云 Redis/Tair（按 `jti` 设 TTL），补短信验证码、token 刷新机制与登录限流。
 - **CORS 与队列**：`main.py` 当前 `allow_origins=["*"]` 仅用于本地；生产改配置白名单域名，并保持 `CELERY_EAGER=false` 走真实异步队列。

@@ -1,6 +1,12 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
+import { currentUser, fetchMe, logout } from '../../api/auth'
+import { getToken, redirectToLogin, request } from '../../api/request'
+import type { AuthUser, QuotaResult } from '../../api/types'
+import { TIER_LABEL, displayName } from '../../utils/validate'
 
 interface MenuItem { label: string; icon: string; route?: string }
 const menus: MenuItem[] = [
@@ -12,12 +18,44 @@ const menus: MenuItem[] = [
   { label: '账号安全', icon: 'settings' }
 ]
 
+/** MVP 五项能力初始额度合计，用于进度条计算。 */
+const INITIAL_QUOTA = 1350
+const user = ref<AuthUser | null>(currentUser())
+const quotaTotal = ref<number | null>(null)
+const nickname = computed(() => displayName(user.value))
+const tierLabel = computed(() => TIER_LABEL[user.value?.tier || 'free'] || '免费版')
+const progressWidth = computed(() => {
+  if (quotaTotal.value === null) return '0%'
+  return Math.max(0, Math.min(100, (quotaTotal.value / INITIAL_QUOTA) * 100)).toFixed(1) + '%'
+})
+
+onShow(() => {
+  user.value = currentUser()
+  if (!getToken()) { quotaTotal.value = null; return }
+  // 服务端登录态为准：失效时由 request.ts 统一清态并跳登录页
+  fetchMe().then((u) => { user.value = u }).catch(() => {})
+  request<QuotaResult>({ url: '/me/quota' })
+    .then((r) => { quotaTotal.value = r.quotas.reduce((sum, q) => sum + q.remaining, 0) })
+    .catch(() => {})
+})
+
 function open(item: MenuItem) {
   if (item.route) { uni.navigateTo({ url: item.route }); return }
   toast(`${item.label}（框架占位）`)
 }
 function toast(title: string) {
   uni.showToast({ title, icon: 'none' })
+}
+function goLogin() {
+  redirectToLogin()
+}
+function onLogout() {
+  uni.showModal({
+    title: '退出登录',
+    content: '确定要退出当前账号吗？',
+    confirmColor: '#2fe0a8',
+    success: (res) => { if (res.confirm) logout() }
+  })
 }
 </script>
 
@@ -31,15 +69,15 @@ function toast(title: string) {
       </view>
     </view>
 
-    <!-- 用户信息 -->
+    <!-- 用户信息（真实登录态） -->
     <view class="profile card">
       <view class="row profile-top">
-        <view class="big-avatar"><text class="big-avatar-text">A</text></view>
+        <view class="big-avatar"><text class="big-avatar-text">{{ user ? 'AI' : '?' }}</text></view>
         <view class="profile-info">
-          <text class="nickname">创作者 Alpha</text>
+          <text class="nickname">{{ nickname }}</text>
           <view class="row badges">
-            <view class="badge pro"><Icon name="crown" :size="12" /><text>Pro 会员</text></view>
-            <view class="badge lv"><text>Lv.4</text></view>
+            <view class="badge pro"><Icon name="crown" :size="12" /><text>{{ tierLabel }}</text></view>
+            <view class="badge lv"><text>ID {{ user ? user.userId : '--' }}</text></view>
           </view>
         </view>
         <view class="row profile-icons">
@@ -54,17 +92,17 @@ function toast(title: string) {
       </view>
     </view>
 
-    <!-- 会员与额度 -->
+    <!-- 会员与额度：接入 /me/quota 真实剩余额度 -->
     <view class="quota card">
       <view class="between quota-head">
         <text class="quota-title">会员与额度</text>
         <Icon name="chevron" :size="17" />
       </view>
       <view class="between quota-line">
-        <text class="quota-label">今日剩余额度 <text class="quota-strong">18</text> 次</text>
-        <text class="quota-label">本月已用额度 <text class="quota-strong">42</text> 次</text>
+        <text class="quota-label">剩余额度 <text class="quota-strong">{{ quotaTotal === null ? '--' : quotaTotal }}</text> 次</text>
+        <text class="quota-label">当前档位 <text class="quota-strong">{{ tierLabel }}</text></text>
       </view>
-      <view class="progress"><view class="progress-fill" /></view>
+      <view class="progress"><view class="progress-fill" :style="{ width: progressWidth }" /></view>
       <view class="row quota-actions">
         <view class="btn-primary quota-btn" @tap="toast('补充额度')">补充额度</view>
         <view class="btn-ghost quota-btn" @tap="toast('查看权益')">查看权益</view>
@@ -78,6 +116,10 @@ function toast(title: string) {
         <Icon name="chevron" :size="16" />
       </view>
     </view>
+
+    <!-- 账号操作 -->
+    <view v-if="user" class="btn-ghost logout-btn" @tap="onLogout">退出登录</view>
+    <view v-else class="btn-primary logout-btn" @tap="goLogin">登录 / 注册</view>
 
     <TabBar current="profile" />
   </view>
@@ -111,7 +153,7 @@ function toast(title: string) {
 .quota-label { font-size: 12px; color: #9aa7ba; }
 .quota-strong { font-size: 15px; font-weight: 700; color: #eef3f8; }
 .progress { height: 7px; border-radius: 7px; background: rgba(255,255,255,.09); margin-top: 12px; overflow: hidden; }
-.progress-fill { width: 66%; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #4a6bff, #2fe0a8); }
+.progress-fill { height: 100%; border-radius: 7px; background: linear-gradient(90deg, #4a6bff, #2fe0a8); }
 .quota-actions { gap: 10px; margin-top: 16px; }
 .quota-btn { flex: 1; height: 40px; line-height: 40px; }
 .quota-btn.btn-ghost { flex: .7; }
@@ -124,4 +166,5 @@ function toast(title: string) {
 .menu-row.no-line { border-bottom: none; }
 .menu-left { gap: 12px; }
 .menu-label { font-size: 13.5px; color: #dbe5f0; }
+.logout-btn { margin-top: 18px; width: 100%; }
 </style>

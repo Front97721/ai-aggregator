@@ -8,21 +8,35 @@ from pydantic import BaseModel, Field
 
 
 # ---------- 认证 ----------
+_PHONE_PATTERN = r"^1[3-9]\d{9}$"
+_EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
 class LoginRequest(BaseModel):
+    phone: str | None = Field(default=None, pattern=_PHONE_PATTERN)
+    email: str | None = Field(default=None, pattern=_EMAIL_PATTERN)
+    password: str = Field(min_length=6, max_length=64)
+
+
+class UserView(BaseModel):
+    userId: int
     phone: str | None = None
     email: str | None = None
-    password: str
+    tier: str = "free"
+    createdAt: datetime | None = None
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "Bearer"
+    expiresIn: int = 0
+    user: UserView | None = None
 
 
 class RegisterRequest(BaseModel):
-    phone: str | None = None
-    email: str | None = None
-    password: str = Field(min_length=6)
+    phone: str | None = Field(default=None, pattern=_PHONE_PATTERN)
+    email: str | None = Field(default=None, pattern=_EMAIL_PATTERN)
+    password: str = Field(min_length=6, max_length=64)
 
 
 # ---------- 模型列表 ----------

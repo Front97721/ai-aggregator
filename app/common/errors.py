@@ -14,6 +14,9 @@ class ErrorDef:
 ERRORS: dict[str, ErrorDef] = {
     "AUTH_REQUIRED": ErrorDef("AUTH_REQUIRED", 401, "未登录或登录已过期"),
     "INVALID_CREDENTIALS": ErrorDef("INVALID_CREDENTIALS", 401, "账号或密码错误"),
+    "INVALID_PARAMS": ErrorDef("INVALID_PARAMS", 422, "参数格式不正确"),
+    "ACCOUNT_EXISTS": ErrorDef("ACCOUNT_EXISTS", 409, "账号已存在，请直接登录"),
+    "ACCOUNT_DISABLED": ErrorDef("ACCOUNT_DISABLED", 403, "账号已被禁用"),
     "QUOTA_EXCEEDED": ErrorDef("QUOTA_EXCEEDED", 429, "配额不足"),
     "QUOTA_CONCURRENCY_EXCEEDED": ErrorDef("QUOTA_CONCURRENCY_EXCEEDED", 429, "并发任务数超限"),
     "CONTENT_REJECTED": ErrorDef("CONTENT_REJECTED", 422, "输入内容审核未通过"),

@@ -1,9 +1,11 @@
-/** 统一请求封装：注入 JWT、错误码映射、模型列表本地缓存（7.3）。 */
-import { API_BASE, ERROR_MESSAGES, DEMO_PHONE, DEMO_PASSWORD } from '../config'
-import type { ModelList } from './types'
+/** 统一请求封装：JWT 注入、登录态失效处理、错误码映射、模型列表本地缓存（7.3）。 */
+import { API_BASE, ERROR_MESSAGES } from '../config'
+import type { AuthUser, ModelList } from './types'
 
 const TOKEN_KEY = 'ai_agg_token'
+export const USER_KEY = 'ai_agg_user'
 const MODEL_CACHE_KEY = 'ai_agg_models_'
+export const LOGIN_PAGE = '/pages/login/login'
 
 export function getToken(): string {
   return uni.getStorageSync(TOKEN_KEY) || ''
@@ -11,6 +13,25 @@ export function getToken(): string {
 
 export function setToken(token: string): void {
   uni.setStorageSync(TOKEN_KEY, token)
+}
+
+/** 本地缓存当前用户，供「我的」页首屏立即渲染，真实信息以 /auth/me 为准。 */
+export function getCachedUser(): AuthUser | null {
+  return (uni.getStorageSync(USER_KEY) as AuthUser) || null
+}
+
+export function setCachedUser(user: AuthUser): void {
+  uni.setStorageSync(USER_KEY, user)
+}
+
+/** 清空登录态：token + 用户缓存；预留 ai_agg_prefs_ 前缀的用户维度偏好一并清理。 */
+export function clearAuth(): void {
+  uni.removeStorageSync(TOKEN_KEY)
+  uni.removeStorageSync(USER_KEY)
+  const info = uni.getStorageInfoSync()
+  info.keys.forEach((key) => {
+    if (key.startsWith('ai_agg_prefs_')) uni.removeStorageSync(key)
+  })
 }
 
 export class ApiError extends Error {
@@ -27,34 +48,25 @@ interface RequestOptions {
   data?: Record<string, unknown>
 }
 
-/** 自动登录（并发去重）：MVP 无登录页，首次请求前用演示账号换取 JWT。 */
-let loginTask: Promise<void> | null = null
+let navigating = false
+/** 跳转登录页；已在登录页或正在跳转时直接返回，避免重复 reLaunch。 */
+export function redirectToLogin(redirect = ''): void {
+  // #ifdef H5
+  if (typeof window !== 'undefined' && window.location.hash.indexOf('pages/login/login') >= 0) return
+  // #endif
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+  const current = pages.length ? '/' + (pages[pages.length - 1] as { route?: string }).route : ''
+  if (current === LOGIN_PAGE || navigating) return
+  navigating = true
+  const url = LOGIN_PAGE + (redirect ? '?redirect=' + encodeURIComponent(redirect) : '')
+  uni.reLaunch({ url, complete: () => { navigating = false } })
+}
+
+/** 确保有 JWT：未登录时统一跳登录页并拒绝请求（不再静默使用演示账号）。 */
 export function ensureToken(): Promise<void> {
   if (getToken()) return Promise.resolve()
-  if (loginTask) return loginTask
-  loginTask = new Promise<void>((resolve, reject) => {
-    uni.request({
-      url: API_BASE + '/auth/login',
-      method: 'POST',
-      header: { 'Content-Type': 'application/json' },
-      data: { phone: DEMO_PHONE, password: DEMO_PASSWORD },
-      success: (res) => {
-        const body = res.data as { access_token?: string }
-        if (res.statusCode >= 200 && res.statusCode < 300 && body?.access_token) {
-          setToken(body.access_token)
-          resolve()
-        } else {
-          loginTask = null
-          reject(new ApiError('AUTH_REQUIRED'))
-        }
-      },
-      fail: () => {
-        loginTask = null
-        reject(new ApiError('NETWORK_ERROR', '网络连接失败'))
-      }
-    })
-  })
-  return loginTask
+  redirectToLogin()
+  return Promise.reject(new ApiError('AUTH_REQUIRED'))
 }
 
 export function request<T>(options: RequestOptions): Promise<T> {
@@ -72,6 +84,10 @@ export function request<T>(options: RequestOptions): Promise<T> {
         const body = res.data as { code?: string; message?: string }
         if (status >= 200 && status < 300) {
           resolve(res.data as T)
+        } else if (status === 401 || (body && body.code === 'AUTH_REQUIRED')) {
+          clearAuth()
+          redirectToLogin()
+          reject(new ApiError('AUTH_REQUIRED'))
         } else if (body && body.code) {
           reject(new ApiError(body.code, ERROR_MESSAGES[body.code] || body.message))
         } else {

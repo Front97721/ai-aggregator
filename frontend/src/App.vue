@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { onHide, onShow } from '@dcloudio/uni-app'
-onShow(() => { uni.$aiPageHidden = false })
+import { getToken, redirectToLogin } from './api/request'
+
+onShow(() => {
+  uni.$aiPageHidden = false
+  // 应用级登录守卫：无 JWT 时统一进入登录页，并带上原页面供登录后返回
+  if (!getToken()) {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+    const current = pages.length ? '/' + (pages[pages.length - 1] as { route?: string }).route : ''
+    redirectToLogin(current && current !== '/pages/login/login' ? current : '')
+  }
+})
 onHide(() => { uni.$aiPageHidden = true })
 </script>
 

@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import uuid
 
 import jwt
 from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
 from app.common.errors import AppError
+from app.common.token_blacklist import is_revoked
 from app.config import get_settings
 from app.database import get_db
 from app.models import User
@@ -31,11 +34,13 @@ def decode_token(token: str) -> dict:
 
 def create_access_token(user_id: int, tier: str) -> str:
     settings = get_settings()
-    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
         "tier": tier,
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_access_token_expire_minutes),
+        "iat": now,
+        "jti": uuid.uuid4().hex,
+        "exp": now + timedelta(minutes=settings.jwt_access_token_expire_minutes),
     }
     return jwt.encode(payload, settings.app_secret_key, algorithm=settings.jwt_algorithm)
 
@@ -47,6 +52,8 @@ def get_current_user(
     if not authorization or not authorization.startswith("Bearer "):
         raise AppError("AUTH_REQUIRED")
     payload = decode_token(authorization.removeprefix("Bearer "))
+    if is_revoked(str(payload.get("jti", ""))):
+        raise AppError("AUTH_REQUIRED", "登录已失效，请重新登录")
     try:
         uid = int(payload["sub"])
     except (KeyError, ValueError):

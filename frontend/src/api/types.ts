@@ -1,5 +1,20 @@
 /** 接口类型定义，对应后端 schemas.py。 */
 
+export interface AuthUser {
+  userId: number
+  phone: string | null
+  email: string | null
+  tier: string
+  createdAt?: string | null
+}
+
+export interface TokenResult {
+  access_token: string
+  token_type: string
+  expiresIn: number
+  user: AuthUser
+}
+
 export interface ModelItem {
   id: string
   displayName: string
