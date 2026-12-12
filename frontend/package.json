@@ -1,0 +1,23 @@
+{
+  "name": "ai-aggregator-frontend",
+  "version": "1.0.0",
+  "description": "AI 能力聚合 APP — uni-app + TypeScript 前端",
+  "scripts": {
+    "dev:h5": "uni -p h5",
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "dev:app": "uni -p app",
+    "build:h5": "uni build -p h5"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-4020920240930001",
+    "@dcloudio/uni-components": "3.0.0-4020920240930001",
+    "@dcloudio/uni-h5": "3.0.0-4020920240930001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-4020920240930001",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-cli-shared": "3.0.0-4020920240930001",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.0"
+  }
+}
