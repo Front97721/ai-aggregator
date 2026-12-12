@@ -62,18 +62,21 @@ defineExpose({ getModelId: () => selectedId.value })
 </script>
 
 <style scoped>
-.model-selector { padding: 12px; }
-.label { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
-.models { display: flex; flex-direction: column; gap: 8px; }
-.model-item { border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 12px; }
-.model-item.active { border-color: #1677ff; background: #f0f7ff; }
-.model-item.disabled { opacity: 0.5; }
+.model-selector { padding: 0; margin-top: 16px; }
+.label { font-size: 13px; font-weight: 600; margin-bottom: 10px; display: block; }
+.models { display: flex; flex-direction: column; gap: 10px; }
+.model-item {
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; padding: 12px 14px;
+  background: rgba(23, 31, 47, .8);
+}
+.model-item.active { border-color: rgba(47, 224, 168, .6); background: rgba(47, 224, 168, .1); }
+.model-item.disabled { opacity: .45; }
 .row { display: flex; justify-content: space-between; align-items: center; }
-.name { font-size: 14px; font-weight: 500; }
-.cost { font-size: 12px; padding: 2px 6px; border-radius: 4px; }
-.cost-low { color: #389e0d; background: #f6ffed; }
-.cost-medium { color: #d46b08; background: #fff7e6; }
-.cost-high { color: #cf1322; background: #fff1f0; }
-.vendor, .desc { font-size: 12px; color: #888; margin-top: 4px; display: block; }
-.reason { font-size: 12px; color: #cf1322; margin-top: 4px; display: block; }
+.name { font-size: 14px; font-weight: 600; }
+.cost { font-size: 11px; padding: 3px 8px; border-radius: 6px; }
+.cost-low { color: #2fe0a8; background: rgba(47, 224, 168, .14); }
+.cost-medium { color: #ffc069; background: rgba(255, 192, 105, .14); }
+.cost-high { color: #ff8a8a; background: rgba(255, 138, 138, .14); }
+.vendor, .desc { font-size: 12px; color: #8b97ab; margin-top: 4px; display: block; }
+.reason { font-size: 12px; color: #ff9b9b; margin-top: 4px; display: block; }
 </style>

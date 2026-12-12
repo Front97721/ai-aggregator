@@ -61,13 +61,16 @@ function send() {
 </script>
 
 <style scoped>
-.chat-page { display: flex; flex-direction: column; height: 100vh; }
-.messages { flex: 1; padding: 12px; }
+.chat-page { display: flex; flex-direction: column; height: 100vh; background: #0b0f1a; }
+.messages { flex: 1; padding: 16px; }
 .msg { margin-bottom: 12px; display: flex; }
 .msg.user { justify-content: flex-end; }
-.bubble { background: #fff; padding: 10px 12px; border-radius: 10px; font-size: 14px; max-width: 80%; line-height: 1.6; }
-.msg.user .bubble { background: #1677ff; color: #fff; }
-.input-bar { display: flex; padding: 10px; background: #fff; align-items: center; gap: 8px; }
-.input { flex: 1; border: 1px solid #e5e5e5; border-radius: 20px; padding: 8px 12px; font-size: 14px; }
-.send { background: #1677ff; color: #fff; border-radius: 20px; }
+.bubble {
+  background: rgba(30, 41, 62, .9); padding: 10px 12px; border-radius: 14px;
+  font-size: 14px; max-width: 80%; line-height: 1.6; color: #e8f1f8;
+}
+.msg.user .bubble { background: linear-gradient(120deg, #3ce6b4, #2fd0c2); color: #052a22; }
+.input-bar { display: flex; padding: 10px 16px; background: rgba(20, 27, 42, .95); align-items: center; gap: 8px; }
+.input { flex: 1; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 9px 14px; font-size: 14px; color: #eef3f8; }
+.send { background: linear-gradient(140deg, #3ce9b4, #1fb8c9); color: #05231b; border-radius: 999px; }
 </style>

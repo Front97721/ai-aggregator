@@ -29,7 +29,7 @@ interface RequestOptions {
 
 /** 自动登录（并发去重）：MVP 无登录页，首次请求前用演示账号换取 JWT。 */
 let loginTask: Promise<void> | null = null
-function ensureToken(): Promise<void> {
+export function ensureToken(): Promise<void> {
   if (getToken()) return Promise.resolve()
   if (loginTask) return loginTask
   loginTask = new Promise<void>((resolve, reject) => {

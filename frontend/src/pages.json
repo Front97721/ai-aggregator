@@ -1,29 +1,38 @@
 {
   "pages": [
     {
-      "path": "pages/index/index",
-      "style": { "navigationBarTitleText": "AI 能力聚合" }
+      "path": "pages/create/create",
+      "style": { "navigationBarTitleText": "创作", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/tools/tools",
+      "style": { "navigationBarTitleText": "AI 工具", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/assistant/assistant",
+      "style": { "navigationBarTitleText": "AI 助手", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/assets/assets",
+      "style": { "navigationBarTitleText": "素材与作品", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": { "navigationBarTitleText": "我的", "navigationStyle": "custom" }
     },
     {
       "path": "pages/task/task",
-      "style": { "navigationBarTitleText": "创作" }
+      "style": { "navigationBarTitleText": "创作", "navigationStyle": "custom" }
     },
     {
       "path": "pages/chat/chat",
-      "style": { "navigationBarTitleText": "AI 对话" }
+      "style": { "navigationBarTitleText": "AI 对话", "navigationStyle": "custom" }
     }
   ],
   "globalStyle": {
-    "navigationBarTextStyle": "black",
-    "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f7f7f7"
-  },
-  "tabBar": {
-    "color": "#999",
-    "selectedColor": "#1677ff",
-    "list": [
-      { "pagePath": "pages/index/index", "text": "首页" },
-      { "pagePath": "pages/chat/chat", "text": "对话" }
-    ]
+    "navigationBarTextStyle": "white",
+    "navigationBarBackgroundColor": "#0b0f1a",
+    "backgroundColor": "#0b0f1a",
+    "navigationStyle": "custom"
   }
 }

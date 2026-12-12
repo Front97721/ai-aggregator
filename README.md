@@ -37,14 +37,35 @@ ai-aggregator/
     ├── package.json / package-lock.json
     └── src/
         ├── manifest.json        # uni-app 应用配置（必须在 src 下）
-        ├── pages.json           # 页面注册
+        ├── pages.json           # 页面注册（首页为创作页）
         ├── main.ts              # createSSRApp + createApp 导出
+        ├── App.vue              # 全局深色青绿主题与通用类
         ├── api/request.ts       # 请求封装 + 演示账号自动登录 + 模型列表缓存
         ├── utils/stream.ts      # 文档 7.3 分端流式适配（H5/小程序/App）
         ├── utils/poller.ts      # 文档 7.2 三段式任务轮询
-        ├── components/ModelSelector.vue  # 文档 7.2 模型选择器
-        └── pages/               # 首页 / 创作 / 对话
+        ├── data/capabilities.ts # 能力清单（创作卡片/常用工具/工具分组共用）
+        ├── components/
+        │   ├── icons.ts         # 41 个线性 SVG 的 base64 图标库（含青绿选中态）
+        │   ├── Icon.vue         # CSS 背景图图标组件（多端兼容）
+        │   ├── TabBar.vue       # 自定义 5 项导航（中间凸起 AI 按钮）
+        │   └── ModelSelector.vue# 文档 7.2 模型选择器
+        └── pages/               # 5 个 Tab 页 + 能力执行页
+            ├── create/          # 创作（首页）
+            ├── tools/           # AI 工具（搜索 + 分类 + 分组）
+            ├── assistant/       # AI 助手（真实 SSE 流式对话）
+            ├── assets/          # 素材与作品
+            ├── profile/         # 我的
+            ├── task/            # 三段式能力执行页
+            └── chat/            # 备用简易对话页
 ```
+
+## UI 框架（对应 5 张设计稿）
+
+- **5 个 Tab 页面**：创作、工具、AI 助手、素材与作品、我的；底部为自定义 `TabBar.vue`，因原生 tabBar 无法还原中间凸起的 AI 按钮，故 `pages.json` 不配置 `tabBar`，各页面自行引入组件并用 `uni.redirectTo` 切换。
+- **主题**：`App.vue` 全局 CSS 变量（深色 `#0b0f1a` 底 + 青绿 `#2fe0a8` 强调 + 紫/蓝辅助），通用类 `.page-shell` / `.card` / `.btn-primary` / `.chip` 等，页面只需组合。
+- **图标**：`icons.ts` 把 41 个 24×24 线性 SVG 预编码为 base64 data URI，`Icon.vue` 用 CSS 背景图渲染——uni-app 的 `<image>` 会规范化 `src`，data URI 会被改写，因此不能用 `<image>`。另附 `ICONS_TEAL` 选中态。
+- **能力数据**：`data/capabilities.ts` 是唯一数据源，`enabled` 标记后端已接入的 5 项 MVP 能力；未接入项展示入口但点击提示「即将开放」，不发无效请求。
+- **真实联通**：AI 助手页复用 `stream.ts` 调后端 SSE 接口，结果卡片同步更新；创作/工具页点击已接入能力跳转 `task.vue` 三段式执行页。
 
 ## 本地启动
 
@@ -110,7 +131,9 @@ celery -A app.workers.celery_app.celery_app worker --loglevel=info
 ## 验证方式
 
 - Swagger 接口文档：`http://127.0.0.1:8000/docs`（共 11 个接口）
-- 前端页面：`http://127.0.0.1:5173/`，首页点「文生图」进入创作页，模型选择器应显示 3 个模型及成本档位
+- 前端页面：`http://127.0.0.1:5173/`，依次点击底部 5 个 Tab 核对创作 / 工具 / AI 助手 / 素材与作品 / 我的
+- 创作页点「文生图」进入 `task.vue`，模型选择器应显示 3 个模型及成本档位
+- AI 助手页输入任意文字发送，应看到后端 SSE 流式返回的文本与更新后的「优化结果」卡片
 
 ```bash
 # 登录（演示账号 13800000000 / 123456）

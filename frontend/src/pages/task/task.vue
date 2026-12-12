@@ -1,5 +1,9 @@
 <template>
-  <view class="task-page">
+  <view class="page-shell task-page">
+    <view class="task-nav">
+      <view class="back-btn" @tap="goBack"><Icon name="chevron" :size="19" /></view>
+      <text class="task-nav-title">创作</text>
+    </view>
     <ModelSelector :models="models" :default-id="defaultId" :initial-id="prefId" @change="onModelChange" />
 
     <!-- 1. 提交 -->
@@ -34,6 +38,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import ModelSelector from '../../components/ModelSelector.vue'
+import Icon from '../../components/Icon.vue'
 import { getModelsCached, request, ApiError } from '../../api/request'
 import type { ModelItem, TaskView, CreateTaskResult } from '../../api/types'
 import { pollTask } from '../../utils/poller'
@@ -54,6 +59,8 @@ const usedModelName = ref('')
 let poller: { stop: () => void } | null = null
 
 const needsPrompt = computed(() => capability.value !== 'audio.asr')
+
+function goBack() { uni.navigateBack() }
 
 onLoad((options) => {
   if (options?.capability) capability.value = options.capability as string
@@ -145,14 +152,28 @@ function reset() {
 </script>
 
 <style scoped>
-.task-page { padding: 12px; }
-.section { padding: 12px; background: #fff; border-radius: 12px; }
-.center { text-align: center; padding: 40px 12px; }
-.input { width: 100%; min-height: 100px; padding: 10px; font-size: 14px; box-sizing: border-box; }
-.primary { margin-top: 14px; background: #1677ff; color: #fff; border-radius: 8px; }
+.task-page { padding-top: 4px; }
+.task-nav { display: flex; align-items: center; gap: 10px; padding: 20px 0 16px; }
+.back-btn { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.07); transform: rotate(180deg); }
+.task-nav-title { font-size: 17px; font-weight: 600; }
+.section {
+  padding: 16px; margin-top: 14px;
+  background: rgba(23, 31, 47, .82);
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 18px;
+}
+.center { text-align: center; padding: 44px 12px; }
+.input {
+  width: 100%; min-height: 110px; padding: 12px; font-size: 14px; box-sizing: border-box;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 12px; color: #eef3f8;
+}
+.primary {
+  margin-top: 16px; height: 44px; line-height: 44px; border-radius: 999px;
+  background: linear-gradient(95deg, #36e6b0, #2ecbc0); color: #05231b; font-weight: 700;
+}
 .status { font-size: 16px; display: block; }
-.hint { font-size: 12px; color: #999; margin-top: 8px; display: block; }
+.hint { font-size: 12px; color: #8b97ab; margin-top: 8px; display: block; }
 .result-text { font-size: 14px; line-height: 1.7; display: block; }
-.result-img { width: 100%; border-radius: 8px; margin-top: 10px; }
-.model-tag { font-size: 12px; color: #888; margin: 12px 0; }
+.result-img { width: 100%; border-radius: 10px; margin-top: 10px; }
+.model-tag { font-size: 12px; color: #8b97ab; margin: 14px 0; display: block; }
 </style>
