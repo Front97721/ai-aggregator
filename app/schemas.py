@@ -50,12 +50,33 @@ class ModelView(BaseModel):
     available: bool
     availableReason: str | None = None
     description: str | None = None
+    priceMultiplier: float | None = None   # 下拉选择器右侧倍率，如 0.15x
+    tag: str | None = None                 # 运营标签：限时免费 / 订阅优先 / 夜间限时
 
 
 class ModelListResponse(BaseModel):
     capability: str
     defaultModelId: str | None = None
     models: list[ModelView]
+
+
+# ---------- 供应商状态与线上模型目录 ----------
+class SiliconFlowStatus(BaseModel):
+    configured: bool
+    maskedKey: str = ""        # 仅 sk-****后四位，绝不返回完整密钥
+    baseUrl: str
+    hint: str = ""
+
+
+class ProviderStatusResponse(BaseModel):
+    providerMode: str
+    siliconflow: SiliconFlowStatus
+
+
+class RemoteModelsResponse(BaseModel):
+    provider: str = "siliconflow"
+    models: list[str]
+    cached: bool = False
 
 
 # ---------- 任务 ----------

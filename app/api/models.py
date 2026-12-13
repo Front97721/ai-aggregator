@@ -1,14 +1,27 @@
-"""获取模型列表接口（6.2，前端选择器数据源）。"""
+"""模型相关接口（6.2）：能力下的模型列表、供应商连接状态、线上模型目录。
+
+前端下拉选择器数据源为 GET /models；/status 只返回脱敏后的密钥指纹；
+/remote 拉取硅基流动线上模型供「配置自定义模型」选择。
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 
 from app.common.deps import CurrentUser, get_current_user
-from app.common.errors import AppError
+from app.common.errors import ERRORS, AppError
+from app.config import get_settings, mask_secret, siliconflow_ready
 from app.domain.capabilities.registry import assert_supported
 from app.domain.router.router import _TIER_RANK, _quota_weight
+from app.providers.base import ProviderError
 from app.providers.registry import list_models
-from app.schemas import ModelListResponse, ModelView
+from app.providers.siliconflow_catalog import remote_model_ids
+from app.schemas import (
+    ModelListResponse,
+    ModelView,
+    ProviderStatusResponse,
+    RemoteModelsResponse,
+    SiliconFlowStatus,
+)
 
 router = APIRouter(prefix="/models", tags=["模型"])
 
@@ -47,5 +60,43 @@ def get_models(
             available=available,
             availableReason=reason,
             description=m.description,
+            priceMultiplier=m.price_multiplier,
+            tag=m.tag or None,
         ))
     return ModelListResponse(capability=capability, defaultModelId=default_id, models=views)
+
+
+@router.get("/status", response_model=ProviderStatusResponse, summary="查询模型服务连接状态（密钥脱敏）")
+def get_provider_status(user: CurrentUser = Depends(get_current_user)):
+    s = get_settings()
+    ready = siliconflow_ready()
+    if ready:
+        hint = "已连接硅基流动，模型调用走真实接口"
+    elif s.provider_mode != "live":
+        hint = "演示模式：未启用真实调用，模型结果由模拟供应商返回"
+    else:
+        hint = "已开启 live 模式，但 SILICONFLOW_API_KEY 为空"
+    return ProviderStatusResponse(
+        providerMode=s.provider_mode,
+        siliconflow=SiliconFlowStatus(
+            configured=ready,
+            maskedKey=mask_secret(s.siliconflow_api_key),
+            baseUrl=s.siliconflow_base_url,
+            hint=hint,
+        ),
+    )
+
+
+@router.get("/remote", response_model=RemoteModelsResponse, summary="拉取硅基流动线上模型目录")
+async def get_remote_models(user: CurrentUser = Depends(get_current_user)):
+    s = get_settings()
+    if not siliconflow_ready():
+        raise AppError("PROVIDER_NOT_CONFIGURED", "请先配置 SILICONFLOW_API_KEY 并开启 PROVIDER_MODE=live")
+    try:
+        ids = await remote_model_ids(
+            s.siliconflow_api_key, s.siliconflow_base_url, s.siliconflow_timeout_ms / 1000
+        )
+    except ProviderError as exc:
+        code = exc.code if exc.code in ERRORS else "PROVIDER_UNAVAILABLE"
+        raise AppError(code) from exc
+    return RemoteModelsResponse(models=ids)

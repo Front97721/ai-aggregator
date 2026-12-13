@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     vector_backend: Literal["local", "analyticdb"] = "local"
     provider_mode: Literal["mock", "live"] = "mock"
 
+    # 硅基流动 SiliconFlow（OpenAI 兼容接口）
+    # 密钥只从环境变量 / .env 读取，禁止硬编码、禁止入库、禁止写日志。
+    siliconflow_api_key: str = ""
+    siliconflow_base_url: str = "https://api.siliconflow.cn/v1"
+    siliconflow_timeout_ms: int = Field(default=60_000, gt=0)
+
     # 本地开发：Celery 内联执行（无需 Redis Broker/Worker）。生产保持 False。
     celery_eager: bool = False
 
@@ -75,6 +81,23 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def mask_secret(secret: str) -> str:
+    """密钥脱敏：仅保留前缀与后 4 位，用于状态接口与日志，绝不输出完整密钥。"""
+    s = (secret or "").strip()
+    if not s:
+        return ""
+    prefix = s.split("-", 1)[0] + "-" if "-" in s else ""
+    if len(s) <= 8:
+        return prefix + "****"
+    return f"{prefix}****{s[-4:]}"
+
+
+def siliconflow_ready() -> bool:
+    """是否具备真实调用条件：live 模式且密钥已配置。"""
+    s = get_settings()
+    return s.provider_mode == "live" and bool(s.siliconflow_api_key.strip())
 
 
 @lru_cache

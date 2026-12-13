@@ -1,8 +1,8 @@
 # AI 能力聚合 APP — MVP 代码骨架
 
-依据《AI聚合APP-技术规格说明书》v1.0 生成的可运行代码骨架。后端为 Python + FastAPI，前端为 uni-app + TypeScript。默认使用 Mock Provider，**无需真实供应商密钥即可端到端跑通 5 项 MVP 能力**。
+依据《AI聚合APP-技术规格说明书》v1.0 生成的可运行代码骨架。后端为 Python + FastAPI，前端为 uni-app + TypeScript。对话能力已对接**硅基流动 SiliconFlow**（OpenAI 兼容协议），配置密钥后即走真实大模型；未配置密钥时自动回退 Mock Provider，**无需密钥也能端到端跑通 5 项 MVP 能力**。
 
-前后端已在本机实测联调通过：首页 → 模型选择器（读后端模型列表）→ 提交生成任务 → 轮询出结果。
+前后端已在本机实测联调通过：首页 → 下拉模型选择器（读后端模型列表）→ 提交生成任务 → 轮询出结果；AI 助手页下拉选择模型后走 SSE 流式对话。
 
 ## 目录结构与文档对照
 
@@ -20,8 +20,10 @@ ai-aggregator/
 │   ├── common/                  # errors(6.3) / deps / middleware / token_blacklist
 │   ├── providers/               # 文档 4.2 Provider 抽象层 + 四类 Mock 实现
 │   │   ├── base.py              # Provider / ProviderInput / ProviderOutput / ModelInfo
-│   │   ├── registry.py          # get_provider / list_models / resolve_provider
-│   │   └── {text,image,audio,document}/  # 各能力 Provider
+│   │   ├── registry.py          # get_provider / list_models / 动态自定义模型
+│   │   ├── siliconflow_catalog.py # 硅基流动线上模型目录 + TTL 缓存
+│   │   ├── text/siliconflow_text.py # 硅基流动真实对话 Provider（同步 + SSE 流式）
+│   │   └── {text,image,audio,document}/  # 各能力 Provider（含 Mock 实现）
 │   ├── domain/
 │   │   ├── router/router.py     # 文档 4.3 双轨选择 + 故障转移
 │   │   ├── tasks/state_machine.py # 文档 4.4 任务状态机
@@ -42,6 +44,7 @@ ai-aggregator/
         ├── App.vue              # 全局深色青绿主题与通用类
         ├── api/request.ts       # 请求封装 + JWT 注入 + 401 拦截 + 模型列表缓存
         ├── api/auth.ts          # 登录 / 注册 / 当前用户 / 退出登录
+        ├── api/models.ts        # 供应商状态、线上模型目录、自定义模型本地持久化
         ├── utils/validate.ts    # 登录表单纯函数校验与账号脱敏
         ├── utils/stream.ts      # 文档 7.3 分端流式适配（H5/小程序/App）
         ├── utils/poller.ts      # 文档 7.2 三段式任务轮询
@@ -50,7 +53,8 @@ ai-aggregator/
         │   ├── icons.ts         # 41 个线性 SVG 的 base64 图标库（含青绿选中态）
         │   ├── Icon.vue         # CSS 背景图图标组件（多端兼容）
         │   ├── TabBar.vue       # 自定义 5 项导航（中间凸起 AI 按钮）
-        │   └── ModelSelector.vue# 文档 7.2 模型选择器
+        │   ├── ModelDropdown.vue# 下拉式模型选择器（倍率 / 标签 / 自定义模型）
+        │   └── ModelSelector.vue# 旧版卡片式选择器（保留备用）
         └── pages/               # 5 个 Tab 页 + 能力执行页
             ├── create/          # 创作（首页）
             ├── tools/           # AI 工具（搜索 + 分类 + 分组）
@@ -79,6 +83,55 @@ ai-aggregator/
 - **退出登录**：「我的」页弹窗确认 → `POST /auth/logout`。JWT 携带 `jti`，服务端在 `common/token_blacklist.py`（单进程内存版）登记撤销，`get_current_user` 校验后该 token 及其业务请求立即 401；重复登出幂等。
 - **真实数据展示**：「我的」页显示服务端用户（脱敏账号、ID、档位）与 `/me/quota` 的真实剩余额度及进度条。
 - **错误码**：`INVALID_CREDENTIALS` / `INVALID_PARAMS` / `ACCOUNT_EXISTS` / `ACCOUNT_DISABLED` 均由后端统一映射，前端 `config.ts` 转中文提示，不展示后端英文细节。
+
+## 硅基流动对接与密钥（已实现）
+
+对话能力已按 OpenAI 兼容协议接入硅基流动，用户可在下拉菜单里自行选择大模型。
+
+**1. 创建密钥（需要你操作）**
+
+到硅基流动控制台 `https://cloud.siliconflow.cn/account/ak` 创建 API Key（`sk-` 开头）。**不要把密钥贴到聊天或提交到代码库**，自己填入本机 `.env` 即可：
+
+```dotenv
+PROVIDER_MODE=live
+SILICONFLOW_API_KEY=sk-你创建的完整密钥
+SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+```
+
+改完重启后端即可生效，前端与业务代码零改动。`.env` 已在 `.gitignore` 中排除；`.env.example` 只有空占位。
+
+**2. 密钥脱敏与保护**
+
+- 状态接口 `GET /models/status` 只返回脱敏指纹 `sk-****后四位`（如 `sk-****5678`），下拉面板头部会显示它，用于确认密钥已生效；未配置时显示「未配置密钥」。
+- 上游返回 401/403 映射为 `PROVIDER_AUTH_FAILED`；异常信息统一经 `_safe()` 把密钥替换为 `***` 再下发，日志与前端都拿不到完整密钥。
+- 生产环境应把 `.env` 方式替换为阿里云密钥管理服务注入（见「与生产环境的差异」）。
+
+**3. 实现落点**
+
+| 层 | 文件 | 作用 |
+|----|------|------|
+| 配置 | `app/config.py` | `SILICONFLOW_*` 配置、`mask_secret()` 脱敏、`siliconflow_ready()` 就绪判断 |
+| Provider | `app/providers/text/siliconflow_text.py` | `POST /chat/completions`（同步 + SSE 流式）、`health_check()`、错误映射 |
+| 目录 | `app/providers/siliconflow_catalog.py` | `GET /models` 线上模型目录 + 5 分钟 TTL 缓存 |
+| 注册 | `providers.config.yaml` | 9 个真实模型条目 + `type: siliconflow` 的 Provider 配置（含倍率/标签/成本） |
+| 工厂 | `app/providers/registry.py` | live 且密钥就绪 → 真实 Provider；否则自动回退 Mock |
+| 路由 | `app/domain/router/router.py` | 用户自定义模型 ID 动态构造 Provider，无需改配置 |
+
+**4. 下拉选择与自定义模型**
+
+- `components/ModelDropdown.vue` 是通用下拉：触发条显示当前模型名与倍率（如「均衡 0.50x」），面板列出模型、官方 ID、倍率、运营标签（限时免费 / 订阅优先 / 夜间限时）、选中打勾与连接状态。创作页 `task.vue` 与 AI 助手页 `assistant.vue` 均已接入，选中的 `modelId` 分别传给 `/tasks` 与 SSE `/chat/completions`。
+- 面板底部「配置自定义模型」：填写官方模型 ID（`厂商/模型名` 格式），或点「从硅基流动线上目录选择」拉取 `GET /models/remote` 的线上候选；本地持久化在 `ai_agg_custom_models`。live 就绪后后端会为自定义 ID 动态构造真实 Provider，配置密钥前该条目置灰并提示。
+- `price_multiplier` 是平台配额倍率（配置驱动的展示/计费值），不是硅基流动官方实时报价；改动只动 `providers.config.yaml`。
+
+**5. 接口**
+
+```
+GET /api/v1/models?capability=text.chat   # 9 个硅基流动模型，含 priceMultiplier / tag
+GET /api/v1/models/status                 # providerMode + 脱敏密钥指纹 + 连接提示
+GET /api/v1/models/remote                 # 线上模型 ID 列表（需 live + 密钥）
+```
+
+> 未配置密钥时不影响任何既有功能：真实 Provider 自动回退为 Mock，`/models/remote` 返回 `503 PROVIDER_NOT_CONFIGURED`，自定义模型置灰。
 
 ## 本地启动
 
@@ -143,13 +196,14 @@ celery -A app.workers.celery_app.celery_app worker --loglevel=info
 
 ## 验证方式
 
-- Swagger 接口文档：`http://127.0.0.1:8000/docs`（共 13 个接口）
+- Swagger 接口文档：`http://127.0.0.1:8000/docs`（共 15 个接口）
 - 未登录访问 `http://127.0.0.1:5173/` 会自动跳到登录页；点「一键登录」进入创作页
 - 依次点击底部 5 个 Tab 核对创作 / 工具 / AI 助手 / 素材与作品 / 我的；「我的」页显示脱敏账号、档位与真实剩余额度
 - 「我的」页点「退出登录」并确认后回到登录页；该 token 再请求业务接口应返回 401
 - 可切到「注册」新建账号，注册后自动登录并下发 5 项 MVP 能力初始配额
-- 创作页点「文生图」进入 `task.vue`，模型选择器应显示 3 个模型及成本档位
-- AI 助手页输入任意文字发送，应看到后端 SSE 流式返回的文本与更新后的「优化结果」卡片
+- 创作页点「文生图」进入 `task.vue`，点「选择模型」下拉应列出 3 个模型及成本档位，切换后「本次使用」随之变化
+- AI 助手页顶部下拉应列出 9 个硅基流动模型（倍率、标签、选中打勾、脱敏密钥状态），选一个模型后发消息，SSE 回复中会带上对应 Provider ID
+- 下拉底部「配置自定义模型」可填 `厂商/模型名` 或从线上目录选择；未配置密钥时线上目录给出中文提示、自定义项置灰
 
 ```bash
 # 登录（演示账号 13800000000 / 123456）
@@ -169,9 +223,19 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{"phone":"13988886666","password":"test1234"}'
 
-# 用有效 token 查询模型列表
+# 用有效 token 查询模型列表（下拉数据源）
 curl "http://127.0.0.1:8000/api/v1/models?capability=image.text2img" \
   -H "Authorization: Bearer <TOKEN>"
+curl "http://127.0.0.1:8000/api/v1/models?capability=text.chat" \
+  -H "Authorization: Bearer <TOKEN>"
+
+# 查询供应商连接状态（仅返回脱敏密钥指纹）
+curl http://127.0.0.1:8000/api/v1/models/status -H "Authorization: Bearer <TOKEN>"
+
+# 指定硅基流动模型发起流式对话（live + 密钥就绪后为真实调用）
+curl -X POST http://127.0.0.1:8000/api/v1/chat/completions \
+  -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"你好"}],"modelId":"deepseek-ai/DeepSeek-V3","stream":true}'
 
 # 创建文生图任务
 curl -X POST http://127.0.0.1:8000/api/v1/tasks \
@@ -186,16 +250,12 @@ curl http://127.0.0.1:8000/api/v1/tasks/1 -H "Authorization: Bearer <TOKEN>"
 
 ## 从 Mock 切换到真实供应商
 
-1. 在 `app/providers/{text,image,audio,document}/` 下新增实现 `Provider` 接口的真实类（封装厂商 SDK）。
-2. 在 `app/providers/registry.py` 的 `_PROVIDER_BUILDERS` 中把对应 `provider_id` 换成真实实现。
-3. 在 `providers.config.yaml` 填入厂商模型条目与成本参数。
-4. `.env` 设置 `PROVIDER_MODE=live`，并把 API Key 注入环境变量（禁止入库）。
-5. 业务代码与前端无需改动。
+对话能力已按「硅基流动对接与密钥」章节实现，**只需创建密钥并写入 `.env`** 即可切换，业务代码与前端无需改动。其余能力（文生图 / 语音 / 文档 / PPT）目前仍为 Mock，接入步骤沿用 Provider 抽象：实现 `Provider` 接口 → 在 `providers.config.yaml` 注册 `type` 与模型条目 → 在 `registry.py` 增加工厂分支。
 
 ## 与生产环境的差异（上线前必做）
 
 - **数据库迁移**：MVP 用 `Base.metadata.create_all` 建表，生产改用 Alembic 版本化迁移。
-- **密钥管理**：供应商 Key 接入阿里云密钥管理服务，当前 `.env` 方式仅适合开发。
+- **密钥管理**：硅基流动 Key 当前存本机 `.env`（已 gitignore 且接口只返回脱敏指纹），生产改走阿里云密钥管理服务注入；线上模型目录缓存为单进程 TTL，多副本部署应换 Redis/Tair 共享。
 - **内容审核**：`domain/moderation` 当前是演示敏感词表，生产替换为厂商内容安全 API 并留存审核日志与生成标识。
 - **RAG 阶段二**：分块数达 1 万时把 `VECTOR_BACKEND` 切到 `analyticdb` 并实现对应类。
 - **并发与事务**：配额预扣在生产需加 `SELECT ... FOR UPDATE` 行锁或 Redis 原子扣减，避免超扣。

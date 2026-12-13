@@ -4,35 +4,104 @@
 
 models:
   # 能力标识遵循 5.2 命名规范 {类别}.{功能}
+  # 硅基流动 SiliconFlow 线上模型（model_id 直接采用官方 ID，便于下拉选择与自定义模型）
+  # price_multiplier 为平台配额倍率（展示/计费配置值，非官方实时报价），可在 4.3 配置层调整
   text.chat:
-    - id: model-x-turbo
-      display_name: "闪电版"
-      vendor: "厂商 X"
+    - id: Qwen/Qwen3-8B
+      display_name: "快速"
+      vendor: "硅基流动 · Qwen"
       cost_tier: low
       speed_tier: fast
       min_tier: free
-      provider: provider-x-turbo
-      default: true
+      provider: provider-sf-qwen3-8b
       status: active
-      description: "响应快，适合日常问答与短文案"
-    - id: model-x-max
-      display_name: "旗舰版"
-      vendor: "厂商 X"
-      cost_tier: high
-      speed_tier: normal
-      min_tier: pro
-      provider: provider-x-max
-      status: active
-      description: "复杂推理与长文本，细节更完整"
-    - id: model-y-pro
-      display_name: "创意版"
-      vendor: "厂商 Y"
+      price_multiplier: 0.15
+      description: "轻量快速，适合日常问答与短文案"
+    - id: deepseek-ai/DeepSeek-V3
+      display_name: "均衡"
+      vendor: "硅基流动 · DeepSeek"
       cost_tier: medium
       speed_tier: normal
       min_tier: free
-      provider: provider-y
+      provider: provider-sf-deepseek-v3
+      default: true
       status: active
-      description: "文风活跃，适合创意写作"
+      price_multiplier: 0.50
+      description: "效果与速度均衡，通用首选"
+    - id: deepseek-ai/DeepSeek-R1
+      display_name: "极致"
+      vendor: "硅基流动 · DeepSeek"
+      cost_tier: high
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-deepseek-r1
+      status: active
+      price_multiplier: 1.00
+      description: "深度推理，适合复杂问题与长文本"
+    - id: deepseek-ai/DeepSeek-V3.1-Terminus
+      display_name: "DeepSeek-V3.1"
+      vendor: "硅基流动 · DeepSeek"
+      cost_tier: medium
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-deepseek-v31
+      status: active
+      price_multiplier: 0.29
+      description: "V3.1 终版，工具调用与代码更稳"
+    - id: THUDM/glm-4-9b-chat
+      display_name: "GLM-4-9B"
+      vendor: "硅基流动 · 智谱"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-glm4-9b
+      status: active
+      price_multiplier: 0.00
+      tag: "限时免费"
+      description: "免费轻量模型，适合尝鲜与高频短问答"
+    - id: Qwen/Qwen3-30B-A3B
+      display_name: "Qwen3-30B-A3B"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: medium
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-qwen3-30b
+      status: active
+      price_multiplier: 0.35
+      tag: "夜间限时"
+      description: "MoE 架构，兼顾质量与吞吐"
+    - id: moonshotai/Kimi-K2-Instruct
+      display_name: "Kimi-K2"
+      vendor: "硅基流动 · 月之暗面"
+      cost_tier: high
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-kimi-k2
+      status: active
+      price_multiplier: 0.69
+      tag: "订阅优先"
+      description: "长上下文与 Agent 任务表现突出"
+    - id: zai-org/GLM-4.6
+      display_name: "GLM-4.6"
+      vendor: "硅基流动 · 智谱"
+      cost_tier: high
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-glm46
+      status: active
+      price_multiplier: 0.69
+      tag: "订阅优先"
+      description: "中文写作与推理，订阅用户优先"
+    - id: Qwen/Qwen2.5-7B-Instruct
+      display_name: "Qwen2.5-7B"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-qwen25-7b
+      status: active
+      price_multiplier: 0.11
+      description: "稳定廉价，适合批量与格式化输出"
 
   image.text2img:
     - id: model-a-pro
@@ -129,7 +198,7 @@ models:
 
 routing:
   text.chat:
-    fallback: [model-y-pro, model-x-turbo]
+    fallback: [deepseek-ai/DeepSeek-V3.1-Terminus, Qwen/Qwen3-8B]
   image.text2img:
     fallback: [model-b-lite]
   document.pdf_qa:
@@ -140,6 +209,73 @@ routing:
     fallback: [model-ppt-standard]
 
 providers:
+  # ---- 硅基流动（type: siliconflow；model 为官方模型 ID）----
+  # live 模式且已配置 SILICONFLOW_API_KEY 时使用真实调用；否则自动回退 Mock。
+  provider-sf-qwen3-8b:
+    type: siliconflow
+    model: Qwen/Qwen3-8B
+    capability: text.chat
+    cost_per_unit: 0.00015
+    timeout_ms: 30000
+    retries: 1
+  provider-sf-deepseek-v3:
+    type: siliconflow
+    model: deepseek-ai/DeepSeek-V3
+    capability: text.chat
+    cost_per_unit: 0.0005
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-deepseek-r1:
+    type: siliconflow
+    model: deepseek-ai/DeepSeek-R1
+    capability: text.chat
+    cost_per_unit: 0.001
+    timeout_ms: 90000
+    retries: 1
+  provider-sf-deepseek-v31:
+    type: siliconflow
+    model: deepseek-ai/DeepSeek-V3.1-Terminus
+    capability: text.chat
+    cost_per_unit: 0.00029
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-glm4-9b:
+    type: siliconflow
+    model: THUDM/glm-4-9b-chat
+    capability: text.chat
+    cost_per_unit: 0.0
+    timeout_ms: 30000
+    retries: 1
+  provider-sf-qwen3-30b:
+    type: siliconflow
+    model: Qwen/Qwen3-30B-A3B
+    capability: text.chat
+    cost_per_unit: 0.00035
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-kimi-k2:
+    type: siliconflow
+    model: moonshotai/Kimi-K2-Instruct
+    capability: text.chat
+    cost_per_unit: 0.00069
+    timeout_ms: 90000
+    retries: 1
+  provider-sf-glm46:
+    type: siliconflow
+    model: zai-org/GLM-4.6
+    capability: text.chat
+    cost_per_unit: 0.00069
+    timeout_ms: 90000
+    retries: 1
+  provider-sf-qwen25-7b:
+    type: siliconflow
+    model: Qwen/Qwen2.5-7B-Instruct
+    capability: text.chat
+    cost_per_unit: 0.00011
+    timeout_ms: 30000
+    retries: 1
+
+  # ---- 其余能力仍用 Mock Provider（文生图 / 语音 / 文档 / PPT）----
   provider-x-turbo:
     capability: text.chat
     cost_per_unit: 0.0004

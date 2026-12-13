@@ -9,9 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.common.errors import AppError
-from app.config import get_settings, load_providers_config
+from app.config import get_settings, load_providers_config, siliconflow_ready
 from app.providers.base import ModelInfo, Provider
-from app.providers.registry import get_provider, list_models
+from app.providers.siliconflow_catalog import is_valid_model_id
+from app.providers.registry import get_dynamic_provider, get_provider, list_models
 
 # 档位等级，用于 min_tier 权限比较
 _TIER_RANK = {"free": 0, "pro": 1}
@@ -63,6 +64,23 @@ async def resolve_selection(
         # 用户指定轨
         model = _find_model(capability, model_id)
         if model is None:
+            # 用户自定义模型：仅对话能力、live 就绪、且符合官方 vendor/model 格式时动态接入
+            if capability == "text.chat" and siliconflow_ready() and is_valid_model_id(model_id):
+                provider = get_dynamic_provider(model_id)
+                if provider is not None:
+                    custom = ModelInfo(
+                        id=model_id,
+                        display_name=model_id.split("/")[-1],
+                        vendor="硅基流动 · 自定义",
+                        capability=capability,
+                        cost_tier="medium",
+                        speed_tier="normal",
+                        min_tier="free",
+                        provider_id=provider.id,
+                        description="用户自定义模型",
+                        tag="自定义",
+                    )
+                    return Selection(provider, custom, _quota_weight("medium"))
             # 模型可能属于其他能力，用于区分「不存在」与「能力不匹配」
             all_model_ids = {
                 m.id

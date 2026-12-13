@@ -26,6 +26,8 @@ ERRORS: dict[str, ErrorDef] = {
     "MODEL_CAPABILITY_MISMATCH": ErrorDef("MODEL_CAPABILITY_MISMATCH", 422, "模型与任务能力不匹配"),
     "MODEL_NOT_ALLOWED": ErrorDef("MODEL_NOT_ALLOWED", 403, "当前档位无权使用该模型"),
     "PROVIDER_UNAVAILABLE": ErrorDef("PROVIDER_UNAVAILABLE", 503, "暂无可用模型服务"),
+    "PROVIDER_NOT_CONFIGURED": ErrorDef("PROVIDER_NOT_CONFIGURED", 503, "尚未配置模型服务密钥"),
+    "PROVIDER_AUTH_FAILED": ErrorDef("PROVIDER_AUTH_FAILED", 502, "模型服务密钥无效或已过期"),
     "TASK_TIMEOUT": ErrorDef("TASK_TIMEOUT", 504, "任务执行超时"),
     "FILE_TOO_LARGE": ErrorDef("FILE_TOO_LARGE", 413, "上传文件超过限制"),
     "TASK_NOT_FOUND": ErrorDef("TASK_NOT_FOUND", 404, "任务不存在"),

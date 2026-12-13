@@ -70,6 +70,9 @@ class ModelInfo:
     is_default: bool = False
     status: str = "active"
     description: str = ""
+    # 下拉选择器展示用：平台配额倍率与运营标签（限时免费 / 订阅优先 / 夜间限时）
+    price_multiplier: float | None = None
+    tag: str = ""
 
 
 class ProviderError(Exception):

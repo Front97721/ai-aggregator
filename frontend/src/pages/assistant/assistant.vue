@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
-import { ApiError, ensureToken } from '../../api/request'
+import ModelDropdown from '../../components/ModelDropdown.vue'
+import { ApiError, ensureToken, getModelsCached, request } from '../../api/request'
+import type { ModelItem } from '../../api/types'
 import { streamChat } from '../../utils/stream'
 
 interface Message { id: number; role: 'user' | 'assistant'; content: string; streaming?: boolean }
@@ -19,6 +21,32 @@ const messages = ref<Message[]>([
 let seq = 2
 let cancel: (() => void) | null = null
 
+// 模型下拉：数据源 GET /models?capability=text.chat，选中项传给 SSE 流式对话
+const chatModels = ref<ModelItem[]>([])
+const chatDefaultId = ref<string | null>(null)
+const chatPrefId = ref<string | null>(null)
+const chatModelId = ref<string | null>(null)
+
+onMounted(async () => {
+  try {
+    const list = await getModelsCached('text.chat', true)
+    chatModels.value = list.models
+    chatDefaultId.value = list.defaultModelId
+    const pref = await request<{ modelId: string | null }>({
+      url: '/me/model-prefs?capability=text.chat'
+    })
+    chatPrefId.value = pref.modelId
+  } catch { /* 未登录或网络异常时下拉为空，不影响对话 */ }
+})
+
+function onChatModelChange(id: string | null) {
+  chatModelId.value = id
+  request({
+    url: '/me/model-prefs', method: 'PUT',
+    data: { capability: 'text.chat', modelId: id }
+  }).catch(() => {})
+}
+
 async function send() {
   const text = input.value.trim()
   if (!text || sending.value) return
@@ -31,7 +59,7 @@ async function send() {
   try {
     await ensureToken()
     cancel = streamChat(
-      { messages: [{ role: 'user', content: text }] },
+      { messages: [{ role: 'user', content: text }], modelId: chatModelId.value },
       {
         onDelta: (t) => { aiMsg.content += t },
         onDone: () => {
@@ -84,6 +112,14 @@ function showHistory() {
       </view>
     </view>
 
+    <!-- 模型下拉（硅基流动大模型） -->
+    <view class="model-bar">
+      <ModelDropdown
+        :models="chatModels" :default-id="chatDefaultId" :initial-id="chatPrefId"
+        capability="text.chat" :compact="true" @change="onChatModelChange"
+      />
+    </view>
+
     <!-- 角色切换 -->
     <view class="roles">
       <view v-for="r in roles" :key="r" class="role-wrap" @tap="role = r">
@@ -131,6 +167,7 @@ function showHistory() {
 <style scoped>
 .nav-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .nav-btn-text { font-size: 10px; color: #a8b5c8; }
+.model-bar { padding: 2px 0 12px; }
 .roles { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 14px; }
 .role-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .role-dot { width: 18px; height: 3px; border-radius: 3px; background: #2fe0a8; }

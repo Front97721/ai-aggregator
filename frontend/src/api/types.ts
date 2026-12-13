@@ -25,6 +25,27 @@ export interface ModelItem {
   available: boolean
   availableReason?: string | null
   description?: string | null
+  /** 下拉选择器右侧配额倍率，如 0.15（展示 0.15x） */
+  priceMultiplier?: number | null
+  /** 运营标签：限时免费 / 订阅优先 / 夜间限时 / 自定义 */
+  tag?: string | null
+}
+
+/** /models/status 返回的供应商连接状态，密钥始终脱敏。 */
+export interface ProviderStatus {
+  providerMode: string
+  siliconflow: {
+    configured: boolean
+    maskedKey: string
+    baseUrl: string
+    hint: string
+  }
+}
+
+export interface RemoteModels {
+  provider: string
+  models: string[]
+  cached: boolean
 }
 
 export interface ModelList {

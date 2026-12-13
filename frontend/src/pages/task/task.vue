@@ -4,7 +4,10 @@
       <view class="back-btn" @tap="goBack"><Icon name="chevron" :size="19" /></view>
       <text class="task-nav-title">创作</text>
     </view>
-    <ModelSelector :models="models" :default-id="defaultId" :initial-id="prefId" @change="onModelChange" />
+    <ModelDropdown
+      :models="models" :default-id="defaultId" :initial-id="prefId"
+      :capability="capability" @change="onModelChange"
+    />
 
     <!-- 1. 提交 -->
     <view v-if="step === 'submit'" class="section">
@@ -37,7 +40,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
-import ModelSelector from '../../components/ModelSelector.vue'
+import ModelDropdown from '../../components/ModelDropdown.vue'
 import Icon from '../../components/Icon.vue'
 import { getModelsCached, request, ApiError } from '../../api/request'
 import type { ModelItem, TaskView, CreateTaskResult } from '../../api/types'
