@@ -64,9 +64,9 @@ async def resolve_selection(
         # 用户指定轨
         model = _find_model(capability, model_id)
         if model is None:
-            # 用户自定义模型：仅对话能力、live 就绪、且符合官方 vendor/model 格式时动态接入
-            if capability == "text.chat" and siliconflow_ready() and is_valid_model_id(model_id):
-                provider = get_dynamic_provider(model_id)
+            # 用户自定义模型：对话/文生图能力、live 就绪、且符合官方 vendor/model 格式时动态接入
+            if capability in ("text.chat", "image.text2img") and siliconflow_ready() and is_valid_model_id(model_id):
+                provider = get_dynamic_provider(model_id, capability)
                 if provider is not None:
                     custom = ModelInfo(
                         id=model_id,

@@ -103,35 +103,83 @@ models:
       price_multiplier: 0.11
       description: "稳定廉价，适合批量与格式化输出"
 
+  # 硅基流动图像模型；前三行为模式档位（快速/均衡/极致），其后为具体模型
   image.text2img:
-    - id: model-a-pro
-      display_name: "写实增强"
-      vendor: "厂商 A"
-      cost_tier: high
-      speed_tier: normal
-      min_tier: free
-      provider: provider-a-pro
-      default: true
-      status: active
-      description: "细节丰富，适合成品出图"
-    - id: model-b-lite
-      display_name: "快速出图"
-      vendor: "厂商 B"
+    - id: black-forest-labs/FLUX.1-schnell
+      display_name: "快速"
+      vendor: "硅基流动 · FLUX"
       cost_tier: low
       speed_tier: fast
       min_tier: free
-      provider: provider-b-lite
+      provider: provider-sf-flux-schnell
+      default: true
       status: active
-      description: "出图快，适合草稿与构思"
-    - id: model-premium
-      display_name: "旗舰模型"
-      vendor: "厂商 C"
+      price_multiplier: 0.15
+      description: "极速出图，适合草稿与构思"
+    - id: Kwai-Kolors/Kolors
+      display_name: "均衡"
+      vendor: "硅基流动 · 可图"
+      cost_tier: medium
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-kolors
+      status: active
+      price_multiplier: 0.50
+      description: "画质与速度均衡，通用首选"
+    - id: stabilityai/stable-diffusion-3-5-large
+      display_name: "极致"
+      vendor: "硅基流动 · SD3.5"
+      cost_tier: high
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-sd35-large
+      status: active
+      price_multiplier: 1.00
+      description: "细节与构图最优，适合成品出图"
+    - id: black-forest-labs/FLUX.1-dev
+      display_name: "FLUX.1-dev"
+      vendor: "硅基流动 · FLUX"
+      cost_tier: low
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-flux-dev
+      status: active
+      price_multiplier: 0.00
+      tag: "限时免费"
+      description: "开发版，擅长光影与质感"
+    - id: Qwen/Qwen-Image
+      display_name: "Qwen-Image"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: medium
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-qwen-image
+      status: active
+      price_multiplier: 0.35
+      tag: "夜间限时"
+      description: "中文文字渲染与海报排版更强"
+    - id: stabilityai/sdxl-turbo
+      display_name: "SDXL-Turbo"
+      vendor: "硅基流动 · SDXL"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-sdxl-turbo
+      status: active
+      price_multiplier: 0.11
+      tag: "夜间折扣"
+      description: "少步数快速生成，成本低"
+    - id: stabilityai/stable-diffusion-3-medium
+      display_name: "SD3-Medium"
+      vendor: "硅基流动 · SD3"
       cost_tier: high
       speed_tier: normal
       min_tier: pro
-      provider: provider-a-pro
+      provider: provider-sf-sd3-medium
       status: active
-      description: "最高画质，Pro 专属"
+      price_multiplier: 0.69
+      tag: "订阅优先"
+      description: "中杯高画质，Pro 档位可用"
 
   document.pdf_qa:
     - id: model-x-max
@@ -200,7 +248,7 @@ routing:
   text.chat:
     fallback: [deepseek-ai/DeepSeek-V3.1-Terminus, Qwen/Qwen3-8B]
   image.text2img:
-    fallback: [model-b-lite]
+    fallback: [Kwai-Kolors/Kolors, black-forest-labs/FLUX.1-schnell]
   document.pdf_qa:
     fallback: [model-y-pro]
   audio.asr:
@@ -275,7 +323,58 @@ providers:
     timeout_ms: 30000
     retries: 1
 
-  # ---- 其余能力仍用 Mock Provider（文生图 / 语音 / 文档 / PPT）----
+  # ---- 硅基流动图像模型（type: siliconflow-image；POST /images/generations）----
+  provider-sf-flux-schnell:
+    type: siliconflow-image
+    model: black-forest-labs/FLUX.1-schnell
+    capability: image.text2img
+    cost_per_unit: 0.0015
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-kolors:
+    type: siliconflow-image
+    model: Kwai-Kolors/Kolors
+    capability: image.text2img
+    cost_per_unit: 0.005
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-sd35-large:
+    type: siliconflow-image
+    model: stabilityai/stable-diffusion-3-5-large
+    capability: image.text2img
+    cost_per_unit: 0.01
+    timeout_ms: 90000
+    retries: 1
+  provider-sf-flux-dev:
+    type: siliconflow-image
+    model: black-forest-labs/FLUX.1-dev
+    capability: image.text2img
+    cost_per_unit: 0.0
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-qwen-image:
+    type: siliconflow-image
+    model: Qwen/Qwen-Image
+    capability: image.text2img
+    cost_per_unit: 0.0035
+    timeout_ms: 90000
+    retries: 1
+  provider-sf-sdxl-turbo:
+    type: siliconflow-image
+    model: stabilityai/sdxl-turbo
+    capability: image.text2img
+    cost_per_unit: 0.0011
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-sd3-medium:
+    type: siliconflow-image
+    model: stabilityai/stable-diffusion-3-medium
+    capability: image.text2img
+    cost_per_unit: 0.0069
+    timeout_ms: 60000
+    retries: 1
+
+  # ---- 其余能力仍用 Mock Provider（语音 / 文档 / PPT）----
   provider-x-turbo:
     capability: text.chat
     cost_per_unit: 0.0004

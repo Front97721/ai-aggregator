@@ -3,6 +3,10 @@ import { request, ApiError } from './request'
 import type { ModelItem, ProviderStatus, RemoteModels } from './types'
 
 const CUSTOM_KEY = 'ai_agg_custom_models'
+/** 自定义模型按能力隔离存储；text.chat 沿用旧键以兼容已有数据 */
+function customKey(capability: string): string {
+  return capability === 'text.chat' ? CUSTOM_KEY : `${CUSTOM_KEY}_${capability}`
+}
 /** 硅基流动官方模型 ID 形如 vendor/model-name */
 const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/
 
@@ -18,21 +22,21 @@ export function isValidModelId(id: string): boolean {
   return MODEL_ID_RE.test(id.trim())
 }
 
-export function getCustomModelIds(): string[] {
-  const list = uni.getStorageSync(CUSTOM_KEY) as string[] | ''
+export function getCustomModelIds(capability = 'text.chat'): string[] {
+  const list = uni.getStorageSync(customKey(capability)) as string[] | ''
   return Array.isArray(list) ? list : []
 }
 
-export function addCustomModel(id: string): string[] {
-  const list = getCustomModelIds()
+export function addCustomModel(id: string, capability = 'text.chat'): string[] {
+  const list = getCustomModelIds(capability)
   if (!list.includes(id)) list.push(id)
-  uni.setStorageSync(CUSTOM_KEY, list)
+  uni.setStorageSync(customKey(capability), list)
   return list
 }
 
-export function removeCustomModel(id: string): string[] {
-  const list = getCustomModelIds().filter((x) => x !== id)
-  uni.setStorageSync(CUSTOM_KEY, list)
+export function removeCustomModel(id: string, capability = 'text.chat'): string[] {
+  const list = getCustomModelIds(capability).filter((x) => x !== id)
+  uni.setStorageSync(customKey(capability), list)
   return list
 }
 

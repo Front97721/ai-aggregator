@@ -10,6 +10,7 @@ from app.config import load_providers_config, siliconflow_ready
 from app.providers.base import ModelInfo, Provider
 from app.providers.siliconflow_catalog import is_valid_model_id
 from app.providers.text.siliconflow_text import SiliconFlowChatProvider
+from app.providers.image.siliconflow_image import SiliconFlowImageProvider
 
 from app.providers.text.mock_text import MockTextProvider
 from app.providers.image.mock_image import MockImageProvider
@@ -43,14 +44,19 @@ def _build_provider(provider_id: str, cfg: dict[str, Any], capability: str) -> P
         doc_cfg["id"] = provider_id
         return builder(doc_cfg)
     # 硅基流动：仅在 live + 已配置密钥时走真实调用，否则自动回退 Mock（无密钥也能跑通全部流程）
-    if cfg.get("type") == "siliconflow":
+    sf_type = cfg.get("type")
+    if sf_type in ("siliconflow", "siliconflow-image"):
         cost = cfg.get("cost_per_unit", 0.001)
         if siliconflow_ready():
-            return SiliconFlowChatProvider(
+            cls = SiliconFlowImageProvider if sf_type == "siliconflow-image" else SiliconFlowChatProvider
+            return cls(
                 provider_id, str(cfg["model"]), cost,
                 timeout_ms=int(cfg.get("timeout_ms", 60_000)),
             )
-        return MockTextProvider(provider_id, cost, 200)
+        return (
+            MockImageProvider(provider_id, cost, 600)
+            if sf_type == "siliconflow-image" else MockTextProvider(provider_id, cost, 200)
+        )
     builder = _PROVIDER_BUILDERS.get(provider_id)
     if builder is None:
         # 兜底：按能力给一个通用 Mock，保证任何配置都能跑通
@@ -64,11 +70,18 @@ def get_provider(provider_id: str, capability: str | None = None) -> Provider:
     return _build_provider(provider_id, cfg, capability or cfg.get("capability", ""))
 
 
-def get_dynamic_provider(model_id: str) -> Provider | None:
-    """用户「配置自定义模型」：符合官方 ID 格式且 live 就绪时动态构造真实 Provider。"""
+def get_dynamic_provider(model_id: str, capability: str = "text.chat") -> Provider | None:
+    """用户「配置自定义模型」：符合官方 ID 格式且 live 就绪时动态构造真实 Provider。
+
+    对话与文生图两类能力可动态接入；其余能力仍要求配置目录中显式登记模型。
+    """
     if not siliconflow_ready() or not is_valid_model_id(model_id):
         return None
-    return SiliconFlowChatProvider("provider-sf-custom", model_id, 0.0005)
+    if capability == "image.text2img":
+        return SiliconFlowImageProvider("provider-sf-custom-image", model_id, 0.005)
+    if capability == "text.chat":
+        return SiliconFlowChatProvider("provider-sf-custom", model_id, 0.0005)
+    return None
 
 
 def list_models(capability: str) -> list[ModelInfo]:

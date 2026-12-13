@@ -1,6 +1,6 @@
 # AI 能力聚合 APP — MVP 代码骨架
 
-依据《AI聚合APP-技术规格说明书》v1.0 生成的可运行代码骨架。后端为 Python + FastAPI，前端为 uni-app + TypeScript。对话能力已对接**硅基流动 SiliconFlow**（OpenAI 兼容协议），配置密钥后即走真实大模型；未配置密钥时自动回退 Mock Provider，**无需密钥也能端到端跑通 5 项 MVP 能力**。
+依据《AI聚合APP-技术规格说明书》v1.0 生成的可运行代码骨架。后端为 Python + FastAPI，前端为 uni-app + TypeScript。对话与文生图能力已对接**硅基流动 SiliconFlow**（OpenAI 兼容协议），配置密钥后即走真实大模型；未配置密钥时自动回退 Mock Provider，**无需密钥也能端到端跑通 5 项 MVP 能力**。
 
 前后端已在本机实测联调通过：首页 → 下拉模型选择器（读后端模型列表）→ 提交生成任务 → 轮询出结果；AI 助手页下拉选择模型后走 SSE 流式对话。
 
@@ -22,7 +22,8 @@ ai-aggregator/
 │   │   ├── base.py              # Provider / ProviderInput / ProviderOutput / ModelInfo
 │   │   ├── registry.py          # get_provider / list_models / 动态自定义模型
 │   │   ├── siliconflow_catalog.py # 硅基流动线上模型目录 + TTL 缓存
-│   │   ├── text/siliconflow_text.py # 硅基流动真实对话 Provider（同步 + SSE 流式）
+│   │   ├── text/siliconflow_text.py  # 真实对话 Provider（同步 + SSE 流式）
+│   │   ├── image/siliconflow_image.py # 真实文生图 Provider（url / b64_json）
 │   │   └── {text,image,audio,document}/  # 各能力 Provider（含 Mock 实现）
 │   ├── domain/
 │   │   ├── router/router.py     # 文档 4.3 双轨选择 + 故障转移
@@ -46,14 +47,15 @@ ai-aggregator/
         ├── api/auth.ts          # 登录 / 注册 / 当前用户 / 退出登录
         ├── api/models.ts        # 供应商状态、线上模型目录、自定义模型本地持久化
         ├── utils/validate.ts    # 登录表单纯函数校验与账号脱敏
+        ├── utils/model-ui.ts    # 下拉展示规则纯函数（图标 / 倍率 / 标签）
         ├── utils/stream.ts      # 文档 7.3 分端流式适配（H5/小程序/App）
         ├── utils/poller.ts      # 文档 7.2 三段式任务轮询
         ├── data/capabilities.ts # 能力清单（创作卡片/常用工具/工具分组共用）
         ├── components/
-        │   ├── icons.ts         # 41 个线性 SVG 的 base64 图标库（含青绿选中态）
+        │   ├── icons.ts         # 44 个线性 SVG 的 base64 图标库（含青绿选中态）
         │   ├── Icon.vue         # CSS 背景图图标组件（多端兼容）
         │   ├── TabBar.vue       # 自定义 5 项导航（中间凸起 AI 按钮）
-        │   ├── ModelDropdown.vue# 下拉式模型选择器（倍率 / 标签 / 自定义模型）
+        │   ├── ModelDropdown.vue# 下拉式模型选择器（设计稿形态：图标/倍率/标签/打勾）
         │   └── ModelSelector.vue# 旧版卡片式选择器（保留备用）
         └── pages/               # 5 个 Tab 页 + 能力执行页
             ├── create/          # 创作（首页）
@@ -70,7 +72,7 @@ ai-aggregator/
 
 - **5 个 Tab 页面**：创作、工具、AI 助手、素材与作品、我的；底部为自定义 `TabBar.vue`，因原生 tabBar 无法还原中间凸起的 AI 按钮，故 `pages.json` 不配置 `tabBar`，各页面自行引入组件并用 `uni.redirectTo` 切换。
 - **主题**：`App.vue` 全局 CSS 变量（深色 `#0b0f1a` 底 + 青绿 `#2fe0a8` 强调 + 紫/蓝辅助），通用类 `.page-shell` / `.card` / `.btn-primary` / `.chip` 等，页面只需组合。
-- **图标**：`icons.ts` 把 41 个 24×24 线性 SVG 预编码为 base64 data URI，`Icon.vue` 用 CSS 背景图渲染——uni-app 的 `<image>` 会规范化 `src`，data URI 会被改写，因此不能用 `<image>`。另附 `ICONS_TEAL` 选中态。
+- **图标**：`icons.ts` 把 44 个 24×24 线性 SVG 预编码为 base64 data URI（含下拉档位专用的闪电 / 圆环 / 钻石），`Icon.vue` 用 CSS 背景图渲染——uni-app 的 `<image>` 会规范化 `src`，data URI 会被改写，因此不能用 `<image>`。另附 `ICONS_TEAL` 选中态。
 - **能力数据**：`data/capabilities.ts` 是唯一数据源，`enabled` 标记后端已接入的 5 项 MVP 能力；未接入项展示入口但点击提示「即将开放」，不发无效请求。
 - **真实联通**：AI 助手页复用 `stream.ts` 调后端 SSE 接口，结果卡片同步更新；创作/工具页点击已接入能力跳转 `task.vue` 三段式执行页。
 
@@ -86,7 +88,7 @@ ai-aggregator/
 
 ## 硅基流动对接与密钥（已实现）
 
-对话能力已按 OpenAI 兼容协议接入硅基流动，用户可在下拉菜单里自行选择大模型。
+对话（`text.chat`）与文生图（`image.text2img`）已按 OpenAI 兼容协议接入硅基流动，用户可在下拉菜单里自行选择大模型；下拉形态对齐设计稿：图标 + 模型名 + 运营标签 + 右侧倍率 + 选中打勾。
 
 **1. 创建密钥（需要你操作）**
 
@@ -112,21 +114,23 @@ SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
 |----|------|------|
 | 配置 | `app/config.py` | `SILICONFLOW_*` 配置、`mask_secret()` 脱敏、`siliconflow_ready()` 就绪判断 |
 | Provider | `app/providers/text/siliconflow_text.py` | `POST /chat/completions`（同步 + SSE 流式）、`health_check()`、错误映射 |
+| Provider | `app/providers/image/siliconflow_image.py` | `POST /images/generations`，兼容 `data` / `images` 响应及 `url` / `b64_json` 产物 |
 | 目录 | `app/providers/siliconflow_catalog.py` | `GET /models` 线上模型目录 + 5 分钟 TTL 缓存 |
-| 注册 | `providers.config.yaml` | 9 个真实模型条目 + `type: siliconflow` 的 Provider 配置（含倍率/标签/成本） |
-| 工厂 | `app/providers/registry.py` | live 且密钥就绪 → 真实 Provider；否则自动回退 Mock |
-| 路由 | `app/domain/router/router.py` | 用户自定义模型 ID 动态构造 Provider，无需改配置 |
+| 注册 | `providers.config.yaml` | 9 个对话 + 7 个文生图模型条目，`type: siliconflow` / `siliconflow-image`（含倍率/标签/成本） |
+| 工厂 | `app/providers/registry.py` | live 且密钥就绪 → 真实 Provider；否则按能力自动回退对应 Mock |
+| 路由 | `app/domain/router/router.py` | 对话/文生图的自定义模型 ID 动态构造 Provider，无需改配置 |
 
 **4. 下拉选择与自定义模型**
 
-- `components/ModelDropdown.vue` 是通用下拉：触发条显示当前模型名与倍率（如「均衡 0.50x」），面板列出模型、官方 ID、倍率、运营标签（限时免费 / 订阅优先 / 夜间限时）、选中打勾与连接状态。创作页 `task.vue` 与 AI 助手页 `assistant.vue` 均已接入，选中的 `modelId` 分别传给 `/tasks` 与 SSE `/chat/completions`。
-- 面板底部「配置自定义模型」：填写官方模型 ID（`厂商/模型名` 格式），或点「从硅基流动线上目录选择」拉取 `GET /models/remote` 的线上候选；本地持久化在 `ai_agg_custom_models`。live 就绪后后端会为自定义 ID 动态构造真实 Provider，配置密钥前该条目置灰并提示。
-- `price_multiplier` 是平台配额倍率（配置驱动的展示/计费值），不是硅基流动官方实时报价；改动只动 `providers.config.yaml`。
+- `components/ModelDropdown.vue` 是通用下拉：触发条显示当前模型名与倍率（如「均衡 0.50x」），展开后是设计稿那样的紧凑列表——每行左侧图标、模型名、运营标签、右侧倍率、选中行灰底 + 青绿打勾；前三项「快速 / 均衡 / 极致」分别用闪电 / 圆环 / 钻石图标，其余模型按 ID 稳定分配图标。展示规则在 `utils/model-ui.ts`（纯函数，15 项单测）。创作页 `task.vue` 与 AI 助手页 `assistant.vue` 均已接入，选中的 `modelId` 分别传给 `/tasks` 与 SSE `/chat/completions`。
+- 面板底部「配置自定义模型」：填写官方模型 ID（`厂商/模型名` 格式），或点「从硅基流动线上目录选择」拉取 `GET /models/remote` 的线上候选；本地按能力隔离持久化（`ai_agg_custom_models` / `ai_agg_custom_models_image.text2img`）。live 就绪后后端会为对话与文生图的自定义 ID 动态构造真实 Provider，配置密钥前该条目置灰并提示。
+- `price_multiplier` 是平台配额倍率（配置驱动的展示/计费值），不是硅基流动官方实时报价；改动只动 `providers.config.yaml`。文生图 7 个模型中含「限时免费」「夜间限时」「夜间折扣」「订阅优先」标签与一个 Pro 档位专属项。
 
 **5. 接口**
 
 ```
-GET /api/v1/models?capability=text.chat   # 9 个硅基流动模型，含 priceMultiplier / tag
+GET /api/v1/models?capability=text.chat       # 9 个对话模型
+GET /api/v1/models?capability=image.text2img  # 7 个文生图模型（含 priceMultiplier / tag / Pro 置灰）
 GET /api/v1/models/status                 # providerMode + 脱敏密钥指纹 + 连接提示
 GET /api/v1/models/remote                 # 线上模型 ID 列表（需 live + 密钥）
 ```
@@ -201,7 +205,7 @@ celery -A app.workers.celery_app.celery_app worker --loglevel=info
 - 依次点击底部 5 个 Tab 核对创作 / 工具 / AI 助手 / 素材与作品 / 我的；「我的」页显示脱敏账号、档位与真实剩余额度
 - 「我的」页点「退出登录」并确认后回到登录页；该 token 再请求业务接口应返回 401
 - 可切到「注册」新建账号，注册后自动登录并下发 5 项 MVP 能力初始配额
-- 创作页点「文生图」进入 `task.vue`，点「选择模型」下拉应列出 3 个模型及成本档位，切换后「本次使用」随之变化
+- 创作页点「文生图」进入 `task.vue`，点「选择模型」下拉应列出 7 个硅基流动图像模型（快速/均衡/极致 + 4 个具体模型，带倍率与标签，末项 Pro 置灰），切换后「本次使用」随之变化
 - AI 助手页顶部下拉应列出 9 个硅基流动模型（倍率、标签、选中打勾、脱敏密钥状态），选一个模型后发消息，SSE 回复中会带上对应 Provider ID
 - 下拉底部「配置自定义模型」可填 `厂商/模型名` 或从线上目录选择；未配置密钥时线上目录给出中文提示、自定义项置灰
 
@@ -240,7 +244,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/chat/completions \
 # 创建文生图任务
 curl -X POST http://127.0.0.1:8000/api/v1/tasks \
   -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
-  -d '{"capability":"image.text2img","modelId":"model-b-lite","input":{"prompt":"赛博朋克风格的猫"},"async":true}'
+  -d '{"capability":"image.text2img","modelId":"black-forest-labs/FLUX.1-schnell","input":{"prompt":"赛博朋克风格的猫"},"async":true}'
 
 # 查询任务结果（路径 A 内联执行，约 0.5 秒后即可看到 succeeded）
 curl http://127.0.0.1:8000/api/v1/tasks/1 -H "Authorization: Bearer <TOKEN>"
@@ -250,7 +254,7 @@ curl http://127.0.0.1:8000/api/v1/tasks/1 -H "Authorization: Bearer <TOKEN>"
 
 ## 从 Mock 切换到真实供应商
 
-对话能力已按「硅基流动对接与密钥」章节实现，**只需创建密钥并写入 `.env`** 即可切换，业务代码与前端无需改动。其余能力（文生图 / 语音 / 文档 / PPT）目前仍为 Mock，接入步骤沿用 Provider 抽象：实现 `Provider` 接口 → 在 `providers.config.yaml` 注册 `type` 与模型条目 → 在 `registry.py` 增加工厂分支。
+对话与文生图已按「硅基流动对接与密钥」章节实现，**只需创建密钥并写入 `.env`** 即可让两者同时切换为真实调用，业务代码与前端无需改动。其余能力（语音 / 文档 / PPT）目前仍为 Mock，接入步骤沿用 Provider 抽象：实现 `Provider` 接口 → 在 `providers.config.yaml` 注册 `type` 与模型条目 → 在 `registry.py` 增加工厂分支。
 
 ## 与生产环境的差异（上线前必做）
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 下拉式模型选择器：模型名 + 配额倍率 + 运营标签 + 选中打勾 + 配置自定义模型。
+ * 下拉式模型选择器（对齐设计稿）：图标 + 模型名 + 运营标签 + 右侧倍率 + 选中打勾。
  * 数据源 GET /models（配置驱动），自定义模型走后端动态路由到硅基流动。
  */
 import { computed, onMounted, ref, watch } from 'vue'
@@ -10,6 +10,7 @@ import {
   removeCustomModel, customModelToItem, isValidModelId, friendlyError
 } from '../api/models'
 import type { ModelItem, ProviderStatus } from '../api/types'
+import { iconFor, rateText, tagClass } from '../utils/model-ui'
 
 const props = withDefaults(defineProps<{
   models: ModelItem[]
@@ -24,13 +25,14 @@ const open = ref(false)
 const showCustom = ref(false)
 const touched = ref(false)
 const status = ref<ProviderStatus | null>(null)
-const customs = ref<string[]>(getCustomModelIds())
+const customs = ref<string[]>(getCustomModelIds(props.capability))
 const customId = ref('')
 const remoteList = ref<string[]>([])
 const remoteLoading = ref(false)
 const selectedId = ref<string | null>(props.initialId || props.defaultId)
 
-const allowCustom = computed(() => props.capability === 'text.chat')
+// 后端动态路由目前支持对话与文生图两类硅基流动能力
+const allowCustom = computed(() => ['text.chat', 'image.text2img'].includes(props.capability))
 const configured = computed(() => status.value?.siliconflow.configured ?? false)
 const items = computed<ModelItem[]>(() => [
   ...props.models,
@@ -58,18 +60,6 @@ onMounted(() => {
   getProviderStatus().then((s) => { status.value = s }).catch(() => {})
 })
 
-function rateText(m: ModelItem): string {
-  if (m.priceMultiplier !== null && m.priceMultiplier !== undefined) {
-    return m.priceMultiplier.toFixed(2) + 'x'
-  }
-  return { low: '低消耗', medium: '中消耗', high: '高消耗' }[m.costTier] || ''
-}
-function tagClass(tag: string): string {
-  if (tag === '限时免费') return 'tag-free'
-  if (tag === '订阅优先') return 'tag-sub'
-  if (tag === '夜间限时') return 'tag-night'
-  return 'tag-custom'
-}
 function choose(m: ModelItem) {
   if (!m.available) {
     uni.showToast({ icon: 'none', title: m.availableReason || '该模型不可用' })
@@ -102,7 +92,7 @@ function saveCustom() {
     uni.showToast({ icon: 'none', title: '格式应为 厂商/模型名，如 Qwen/Qwen3-8B' })
     return
   }
-  customs.value = addCustomModel(id)
+  customs.value = addCustomModel(id, props.capability)
   customId.value = ''
   showCustom.value = false
   if (!configured.value) {
@@ -114,7 +104,7 @@ function saveCustom() {
   emit('change', id)
 }
 function delCustom(id: string) {
-  customs.value = removeCustomModel(id)
+  customs.value = removeCustomModel(id, props.capability)
   if (selectedId.value === id) {
     selectedId.value = props.defaultId
     emit('change', props.defaultId)
@@ -129,7 +119,7 @@ defineExpose({ getModelId: () => selectedId.value })
     <text v-if="!compact" class="label">选择模型</text>
     <view class="trigger" :class="{ 'trigger-open': open }" @tap="open = !open">
       <view class="trigger-left">
-        <Icon name="sparkle" :size="compact ? 14 : 17" :active="true" />
+        <Icon :name="current ? iconFor(current) : 'sparkle'" :size="compact ? 14 : 17" :active="true" />
         <text class="trigger-name">{{ current?.displayName || '默认模型' }}</text>
         <text v-if="current?.tag" class="tag" :class="tagClass(current.tag)">{{ current.tag }}</text>
       </view>
@@ -139,13 +129,12 @@ defineExpose({ getModelId: () => selectedId.value })
       </view>
     </view>
 
-    <!-- 下拉浮层 -->
+    <!-- 下拉浮层：紧凑列表，形态对齐设计稿 -->
     <view v-if="open" class="mask" @tap="open = false" />
     <view v-if="open" class="panel">
       <view class="panel-head">
-        <text class="panel-title">选择模型</text>
         <text class="panel-status">{{ statusHint }}</text>
-        <text class="panel-key">{{ maskedKey ? '密钥 ' + maskedKey : '未配置密钥' }}</text>
+        <text class="panel-key">{{ maskedKey ? maskedKey : '未配置密钥' }}</text>
       </view>
       <scroll-view scroll-y class="panel-list">
         <view
@@ -155,21 +144,17 @@ defineExpose({ getModelId: () => selectedId.value })
           :class="{ 'item-active': selectedId === m.id, 'item-disabled': !m.available }"
           @tap="choose(m)"
         >
-          <Icon :name="m.tag === '自定义' ? 'settings' : 'sparkle'" :size="16" />
-          <view class="item-main">
-            <view class="item-row">
-              <text class="item-name">{{ m.displayName }}</text>
-              <text v-if="m.tag" class="tag" :class="tagClass(m.tag)">{{ m.tag }}</text>
-            </view>
-            <text class="item-id">{{ m.id }}</text>
-          </view>
+          <Icon :name="iconFor(m)" :size="17" :active="selectedId === m.id" />
+          <text class="item-name">{{ m.displayName }}</text>
+          <text v-if="m.tag" class="tag" :class="tagClass(m.tag)">{{ m.tag }}</text>
+          <text class="item-gap" />
           <text class="rate">{{ rateText(m) }}</text>
           <Icon v-if="selectedId === m.id" name="check" :size="15" :active="true" />
           <text v-else class="check-space" />
         </view>
       </scroll-view>
       <view v-if="allowCustom" class="panel-foot" @tap="openCustom">
-        <Icon name="settings" :size="15" /><text>配置自定义模型</text>
+        <Icon name="settings" :size="14" /><text>配置自定义模型</text>
       </view>
     </view>
 
@@ -219,39 +204,42 @@ defineExpose({ getModelId: () => selectedId.value })
 .trigger-open { border-color: rgba(47, 224, 168, .55); }
 .trigger-left, .trigger-right { display: flex; align-items: center; gap: 8px; }
 .trigger-name { font-size: 14px; font-weight: 600; }
-.rate { font-size: 12px; color: #a8b5c8; font-variant-numeric: tabular-nums; }
+.rate { font-size: 12px; color: #a8b5c8; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .chevron { display: flex; transform: rotate(90deg); opacity: .7; }
 .chevron-open { transform: rotate(270deg); }
-.tag { font-size: 10px; padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
+.tag { font-size: 10px; padding: 2px 6px; border-radius: 5px; white-space: nowrap; flex-shrink: 0; }
 .tag-free { color: #ff8a8a; background: rgba(255, 100, 100, .16); }
 .tag-sub { color: #e5b06a; border: 1px solid rgba(229, 176, 106, .5); }
-.tag-night { color: #2fe0a8; background: rgba(47, 224, 168, .14); }
+.tag-night { color: #2fe0a8; border: 1px solid rgba(47, 224, 168, .45); }
 .tag-custom { color: #7fb0ff; background: rgba(90, 140, 255, .16); }
 
 .mask, .dialog-mask { position: fixed; inset: 0; z-index: 200; background: rgba(4, 8, 15, .55); }
 .panel {
   position: absolute; top: calc(100% + 8px); left: 0; z-index: 210;
-  width: 84%; max-width: 310px; padding: 12px 10px 8px; box-sizing: border-box;
+  width: 84%; max-width: 310px; padding: 8px 8px 4px; box-sizing: border-box;
   background: #1b2333; border: 1px solid rgba(255, 255, 255, .12);
   border-radius: 16px; box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
 }
 .compact .panel { top: calc(100% + 8px); }
-.panel-head { padding: 2px 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
-.panel-title { font-size: 13px; font-weight: 700; display: block; }
-.panel-status { font-size: 10.5px; color: #8b97ab; display: block; margin-top: 4px; }
-.panel-key { font-size: 10.5px; color: #2fe0a8; display: block; margin-top: 3px; }
-.panel-list { max-height: 330px; padding: 6px 0; }
-.item { display: flex; align-items: center; gap: 9px; padding: 10px 8px; border-radius: 10px; }
-.item-active { background: rgba(255, 255, 255, .08); }
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 8px 8px; border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+.panel-status { font-size: 10px; color: #8b97ab; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.panel-key { font-size: 10px; color: #2fe0a8; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.panel-list { max-height: 340px; padding: 4px 0; }
+.item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 8px; border-radius: 10px;
+}
+.item-active { background: rgba(255, 255, 255, .085); }
 .item-disabled { opacity: .42; }
-.item-main { flex: 1; min-width: 0; }
-.item-row { display: flex; align-items: center; gap: 6px; }
-.item-name { font-size: 13px; font-weight: 600; }
-.item-id { font-size: 10px; color: #74839a; display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-name { font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.item-gap { flex: 1; min-width: 0; }
 .check-space { width: 15px; flex-shrink: 0; }
 .panel-foot {
-  display: flex; align-items: center; gap: 8px; padding: 11px 8px 5px;
-  border-top: 1px solid rgba(255, 255, 255, .08); font-size: 12px; color: #c6d2e0;
+  display: flex; align-items: center; gap: 8px; padding: 9px 8px 5px;
+  border-top: 1px solid rgba(255, 255, 255, .08); font-size: 11.5px; color: #8b97ab;
 }
 .dialog-mask { z-index: 220; }
 .dialog {
