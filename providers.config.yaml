@@ -1,6 +1,6 @@
 # 模型与路由配置（对应技术规格说明书 4.3 / 12）
 # 用户可见的 model_id 与具体 Provider 解耦；前端只认 model_id。
-# 变更模型上下线只改 status，配置变更即时生效，无需发版。
+# 变更模型上下线只改 status，配置变更即时生效，无需发版；模型 ID 以硅基流动线上目录为准。
 # 本项目不登记 Mock / 演示供应商：只有接入真实供应商的能力才会在前端开放。
 
 models:
@@ -49,50 +49,46 @@ models:
       status: active
       price_multiplier: 0.29
       description: "V3.1 终版，工具调用与代码更稳"
-    - id: THUDM/glm-4-9b-chat
-      display_name: "GLM-4-9B"
+    - id: THUDM/GLM-4-9B-0414
+      display_name: "GLM-4-9B-0414"
       vendor: "硅基流动 · 智谱"
       cost_tier: low
       speed_tier: fast
       min_tier: free
-      provider: provider-sf-glm4-9b
+      provider: provider-sf-glm4-9b-0414
       status: active
       price_multiplier: 0.00
-      tag: "限时免费"
-      description: "免费轻量模型，适合尝鲜与高频短问答"
-    - id: Qwen/Qwen3-30B-A3B
-      display_name: "Qwen3-30B-A3B"
+      description: "轻量对话模型，适合尝鲜与高频短问答"
+    - id: Qwen/Qwen3-30B-A3B-Instruct-2507
+      display_name: "Qwen3-30B-A3B-2507"
       vendor: "硅基流动 · Qwen"
       cost_tier: medium
       speed_tier: fast
       min_tier: free
-      provider: provider-sf-qwen3-30b
+      provider: provider-sf-qwen3-30b-instruct
       status: active
       price_multiplier: 0.35
-      tag: "夜间限时"
       description: "MoE 架构，兼顾质量与吞吐"
-    - id: moonshotai/Kimi-K2-Instruct
-      display_name: "Kimi-K2"
+    - id: moonshotai/Kimi-K2.7-Code
+      display_name: "Kimi-K2.7-Code"
       vendor: "硅基流动 · 月之暗面"
       cost_tier: high
       speed_tier: normal
       min_tier: free
-      provider: provider-sf-kimi-k2
+      provider: provider-sf-kimi-k27-code
       status: active
       price_multiplier: 0.69
-      tag: "订阅优先"
-      description: "长上下文与 Agent 任务表现突出"
-    - id: zai-org/GLM-4.6
-      display_name: "GLM-4.6"
+      description: "长上下文与代码任务表现突出"
+    - id: zai-org/GLM-5.3
+      display_name: "GLM-5.3"
       vendor: "硅基流动 · 智谱"
       cost_tier: high
       speed_tier: normal
       min_tier: free
-      provider: provider-sf-glm46
+      provider: provider-sf-glm53
       status: active
       price_multiplier: 0.69
-      tag: "订阅优先"
-      description: "中文写作与推理，订阅用户优先"
+      description: "中文写作与推理，智谱新一代模型"
     - id: Qwen/Qwen2.5-7B-Instruct
       display_name: "Qwen2.5-7B"
       vendor: "硅基流动 · Qwen"
@@ -106,13 +102,13 @@ models:
 
   # 硅基流动图像模型；前三行为模式档位（快速/均衡/极致），其后为具体模型
   image.text2img:
-    - id: black-forest-labs/FLUX.1-schnell
+    - id: Tongyi-MAI/Z-Image-Turbo
       display_name: "快速"
-      vendor: "硅基流动 · FLUX"
+      vendor: "硅基流动 · 开源图像"
       cost_tier: low
       speed_tier: fast
       min_tier: free
-      provider: provider-sf-flux-schnell
+      provider: provider-sf-z-image-turbo
       default: true
       status: active
       price_multiplier: 0.15
@@ -127,27 +123,26 @@ models:
       status: active
       price_multiplier: 0.50
       description: "画质与速度均衡，通用首选"
-    - id: stabilityai/stable-diffusion-3-5-large
+    - id: Tongyi-MAI/Z-Image
       display_name: "极致"
-      vendor: "硅基流动 · SD3.5"
+      vendor: "硅基流动 · 通义 Z-Image"
       cost_tier: high
       speed_tier: normal
       min_tier: free
-      provider: provider-sf-sd35-large
+      provider: provider-sf-z-image
       status: active
       price_multiplier: 1.00
       description: "细节与构图最优，适合成品出图"
-    - id: black-forest-labs/FLUX.1-dev
-      display_name: "FLUX.1-dev"
-      vendor: "硅基流动 · FLUX"
+    - id: OpenMOSS-Team/MOSS-Image
+      display_name: "MOSS-Image"
+      vendor: "硅基流动 · 开源图像"
       cost_tier: low
       speed_tier: normal
       min_tier: free
-      provider: provider-sf-flux-dev
+      provider: provider-sf-moss-image
       status: active
       price_multiplier: 0.00
-      tag: "限时免费"
-      description: "开发版，擅长光影与质感"
+      description: "开源图像模型，适合质感与风格探索"
     - id: Qwen/Qwen-Image
       display_name: "Qwen-Image"
       vendor: "硅基流动 · Qwen"
@@ -157,36 +152,13 @@ models:
       provider: provider-sf-qwen-image
       status: active
       price_multiplier: 0.35
-      tag: "夜间限时"
       description: "中文文字渲染与海报排版更强"
-    - id: stabilityai/sdxl-turbo
-      display_name: "SDXL-Turbo"
-      vendor: "硅基流动 · SDXL"
-      cost_tier: low
-      speed_tier: fast
-      min_tier: free
-      provider: provider-sf-sdxl-turbo
-      status: active
-      price_multiplier: 0.11
-      tag: "夜间折扣"
-      description: "少步数快速生成，成本低"
-    - id: stabilityai/stable-diffusion-3-medium
-      display_name: "SD3-Medium"
-      vendor: "硅基流动 · SD3"
-      cost_tier: high
-      speed_tier: normal
-      min_tier: pro
-      provider: provider-sf-sd3-medium
-      status: active
-      price_multiplier: 0.69
-      tag: "订阅优先"
-      description: "中杯高画质，Pro 档位可用"
 
 routing:
   text.chat:
     fallback: [deepseek-ai/DeepSeek-V3.1-Terminus, Qwen/Qwen3-8B]
   image.text2img:
-    fallback: [Kwai-Kolors/Kolors, black-forest-labs/FLUX.1-schnell]
+    fallback: [Kwai-Kolors/Kolors, Tongyi-MAI/Z-Image-Turbo]
 
 providers:
   # ---- 硅基流动（type: siliconflow；model 为官方模型 ID）----
@@ -219,30 +191,30 @@ providers:
     cost_per_unit: 0.00029
     timeout_ms: 60000
     retries: 1
-  provider-sf-glm4-9b:
+  provider-sf-glm4-9b-0414:
     type: siliconflow
-    model: THUDM/glm-4-9b-chat
+    model: THUDM/GLM-4-9B-0414
     capability: text.chat
     cost_per_unit: 0.0
     timeout_ms: 30000
     retries: 1
-  provider-sf-qwen3-30b:
+  provider-sf-qwen3-30b-instruct:
     type: siliconflow
-    model: Qwen/Qwen3-30B-A3B
+    model: Qwen/Qwen3-30B-A3B-Instruct-2507
     capability: text.chat
     cost_per_unit: 0.00035
     timeout_ms: 60000
     retries: 1
-  provider-sf-kimi-k2:
+  provider-sf-kimi-k27-code:
     type: siliconflow
-    model: moonshotai/Kimi-K2-Instruct
+    model: moonshotai/Kimi-K2.7-Code
     capability: text.chat
     cost_per_unit: 0.00069
     timeout_ms: 90000
     retries: 1
-  provider-sf-glm46:
+  provider-sf-glm53:
     type: siliconflow
-    model: zai-org/GLM-4.6
+    model: zai-org/GLM-5.3
     capability: text.chat
     cost_per_unit: 0.00069
     timeout_ms: 90000
@@ -256,9 +228,9 @@ providers:
     retries: 1
 
   # ---- 硅基流动图像模型（type: siliconflow-image；POST /images/generations）----
-  provider-sf-flux-schnell:
+  provider-sf-z-image-turbo:
     type: siliconflow-image
-    model: black-forest-labs/FLUX.1-schnell
+    model: Tongyi-MAI/Z-Image-Turbo
     capability: image.text2img
     cost_per_unit: 0.0015
     timeout_ms: 60000
@@ -270,16 +242,16 @@ providers:
     cost_per_unit: 0.005
     timeout_ms: 60000
     retries: 1
-  provider-sf-sd35-large:
+  provider-sf-z-image:
     type: siliconflow-image
-    model: stabilityai/stable-diffusion-3-5-large
+    model: Tongyi-MAI/Z-Image
     capability: image.text2img
     cost_per_unit: 0.01
     timeout_ms: 90000
     retries: 1
-  provider-sf-flux-dev:
+  provider-sf-moss-image:
     type: siliconflow-image
-    model: black-forest-labs/FLUX.1-dev
+    model: OpenMOSS-Team/MOSS-Image
     capability: image.text2img
     cost_per_unit: 0.0
     timeout_ms: 60000
@@ -291,19 +263,5 @@ providers:
     cost_per_unit: 0.0035
     timeout_ms: 90000
     retries: 1
-  provider-sf-sdxl-turbo:
-    type: siliconflow-image
-    model: stabilityai/sdxl-turbo
-    capability: image.text2img
-    cost_per_unit: 0.0011
-    timeout_ms: 60000
-    retries: 1
-  provider-sf-sd3-medium:
-    type: siliconflow-image
-    model: stabilityai/stable-diffusion-3-medium
-    capability: image.text2img
-    cost_per_unit: 0.0069
-    timeout_ms: 60000
-    retries: 1
 
-  # ---- 其余能力仍用 Mock Provider（语音 / 文档 / PPT）----
+  # ---- 其余能力未接入真实供应商：前端不开放，也不登记任何 Provider ----

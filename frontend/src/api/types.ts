@@ -27,7 +27,7 @@ export interface ModelItem {
   description?: string | null
   /** 下拉选择器右侧配额倍率，如 0.15（展示 0.15x） */
   priceMultiplier?: number | null
-  /** 运营标签：限时免费 / 订阅优先 / 夜间限时 / 自定义 */
+  /** 运营标签：配置驱动的可选标签，如「自定义」；取值由 providers.config.yaml 决定 */
   tag?: string | null
 }
 

@@ -93,19 +93,19 @@ ai-aggregator/
 
 本项目**没有 Mock / 演示模式**。所有生成结果都来自真实大模型；未配置凭据时调用明确失败，绝不返回模拟结果。
 
-### 必需（现在就要，1 项）
+### 必需（1 项，本机已配置）
 
 | 项 | 值 | 创建入口 | 填到哪里 |
 |----|----|----------|----------|
-| 硅基流动 API Key | `sk-` 开头的完整字符串 | `https://cloud.siliconflow.cn/account/ak`，创建**新版** API Key | `ai-aggregator/.env` 的 `SILICONFLOW_API_KEY=` |
+| 硅基流动 API Key | 新版密钥（`pk-` 开头，以控制台实际值为准） | `https://cloud.siliconflow.cn/account/ak`，创建**新版** API Key | `ai-aggregator/.env` 的 `SILICONFLOW_API_KEY=` |
 
-> 密钥不要贴到聊天、不要提交到 Git。`/models/status` 只返回脱敏指纹 `sk-****后四位`。
+> 本机 `.env` 已填入密钥（该文件被 gitignore 排除，不入库），重启后端即生效。密钥不要贴到聊天、不要提交到 Git。`/models/status` 只返回脱敏指纹 `pk-****后四位`。
 > 硅基流动 2026-12-09 升级了密钥体系：旧版 Key 将于 2027-01-01 统一失效，请直接创建新版 Key。
 
 填好后重启后端，以下能力立即走真实调用，前端与业务代码零改动：
 
 - **AI 助手**：9 个对话模型，SSE 流式返回真实 token
-- **文生图**：7 个图像模型，返回真实图片
+- **文生图**：5 个图像模型，返回真实图片
 - **自定义模型 / 线上目录**：`GET /models/remote` 拉取线上模型，自定义 ID 动态构造真实 Provider
 - **文档向量**：`POST /embeddings`（`BAAI/bge-m3`），供 PDF 问答接入后使用
 
@@ -121,15 +121,15 @@ ai-aggregator/
 | 图片 / 文件长期存储 | 阿里云 OSS：`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_BUCKET`、`OSS_ENDPOINT`、`OSS_CDN_DOMAIN` | 未配置时落本机 `uploads/` |
 | 阿里云生产部署 | RDS MySQL 8.0、Redis/Tair、ECS/ACK、SLB 域名、密钥管理服务 | 见「与生产环境的差异」 |
 
-**当前真实能力清单**：`text.chat`（9 模型）、`image.text2img`（7 模型）。其余能力已从 `providers.config.yaml` 移除假供应商条目，前端点击明确提示，绝不会返回模拟结果。
+**当前真实能力清单**：`text.chat`（9 模型）、`image.text2img`（5 模型）。其余能力已从 `providers.config.yaml` 移除假供应商条目，前端点击明确提示，绝不会返回模拟结果。
 
 ## 硅基流动对接实现（已落地）
 
-对话（`text.chat`）与文生图（`image.text2img`）按 OpenAI 兼容协议接入，用户可在下拉菜单里自行选择大模型；下拉形态对齐设计稿：图标 + 模型名 + 运营标签 + 右侧倍率 + 选中打勾。
+对话（`text.chat`）与文生图（`image.text2img`）按 OpenAI 兼容协议接入，用户可在下拉菜单里自行选择大模型；下拉形态对齐设计稿：图标 + 模型名 + 可选运营标签 + 右侧倍率 + 选中打勾。
 
 **密钥脱敏与保护**
 
-- `GET /models/status` 只返回脱敏指纹 `sk-****后四位`，用于确认密钥已生效；未配置时明确提示「调用会直接返回 PROVIDER_NOT_CONFIGURED 错误」。
+- `GET /models/status` 只返回脱敏指纹 `pk-****后四位`，用于确认密钥已生效；未配置时明确提示「调用会直接返回 PROVIDER_NOT_CONFIGURED 错误」。
 - 上游 401/403 映射为 `PROVIDER_AUTH_FAILED`；异常信息经 `_safe()` 把密钥替换为 `***` 再下发，日志与前端都拿不到完整密钥。
 - 未配置密钥时 `/models` 中的模型一律置灰并给出原因，不装作可用。
 
@@ -142,7 +142,7 @@ ai-aggregator/
 | Provider | `app/providers/image/siliconflow_image.py` | `POST /images/generations`，兼容 `data` / `images` 与 `url` / `b64_json` |
 | 存储 | `app/providers/storage.py` | 生成图片下载/解码落盘，返回持久绝对地址 |
 | 目录 | `app/providers/siliconflow_catalog.py` | `GET /models` 线上模型目录 + 5 分钟 TTL 缓存 |
-| 注册 | `providers.config.yaml` | 9 个对话 + 7 个文生图模型，全部 `type: siliconflow*` |
+| 注册 | `providers.config.yaml` | 9 个对话 + 5 个文生图模型，全部 `type: siliconflow*` |
 | 工厂 | `app/providers/registry.py` | 仅构造真实 Provider；密钥缺失或能力未接入即抛 `PROVIDER_NOT_CONFIGURED` |
 | 路由 | `app/domain/router/router.py` | 对话/文生图的自定义模型 ID 动态构造真实 Provider |
 | 异常 | `app/common/middleware.py` | `ProviderError` 按错误码映射为 503/502，不再被吞成 500 |
@@ -158,7 +158,7 @@ ai-aggregator/
 
 ```
 GET /api/v1/models?capability=text.chat       # 9 个对话模型
-GET /api/v1/models?capability=image.text2img  # 7 个文生图模型（含 priceMultiplier / tag）
+GET /api/v1/models?capability=image.text2img  # 5 个文生图模型（含 priceMultiplier / 可选 tag）
 GET /api/v1/models/status                 # providerMode + 脱敏指纹 + 连接提示
 GET /api/v1/models/remote                 # 线上模型 ID 列表（需密钥）
 POST /api/v1/chat/completions              # SSE 流式真实对话
@@ -193,7 +193,7 @@ cp .env.example .env
 DATABASE_URL=mysql+pymysql://root:123456@127.0.0.1:3306/ai_aggregator?charset=utf8mb4
 CELERY_EAGER=true
 PROVIDER_MODE=live
-SILICONFLOW_API_KEY=sk-你的真实密钥
+SILICONFLOW_API_KEY=pk-你的真实密钥
 PUBLIC_BASE_URL=http://localhost:8000
 ```
 
@@ -235,7 +235,7 @@ celery -A app.workers.celery_app.celery_app worker --loglevel=info
 - 依次点击底部 5 个 Tab 核对创作 / 工具 / AI 助手 / 素材与作品 / 我的；「我的」页显示脱敏账号、档位与真实剩余额度
 - 未配置密钥时发起对话/生成，应返回中文「尚未配置硅基流动 API Key…」，且结果区不会出现任何模拟内容
 - 可切到「注册」新建账号，注册后自动登录并下发 5 项 MVP 能力初始配额
-- 创作页点「文生图」进入 `task.vue`，点「选择模型」下拉应列出 7 个硅基流动图像模型（快速/均衡/极致 + 4 个具体模型，带倍率与标签，末项 Pro 置灰），切换后「本次使用」随之变化
+- 创作页点「文生图」进入 `task.vue`，点「选择模型」下拉应列出 5 个线上真实图像模型（快速/均衡/极致 + 2 个具体模型，带倍率），切换后「本次使用」随之变化
 - AI 助手页顶部下拉应列出 9 个硅基流动模型（倍率、标签、选中打勾、脱敏密钥状态），选一个模型后发消息，SSE 回复中会带上对应 Provider ID
 - 下拉底部「配置自定义模型」可填 `厂商/模型名` 或从线上目录选择；未配置密钥时线上目录给出中文提示、自定义项置灰
 
@@ -274,7 +274,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/chat/completions \
 # 创建文生图任务
 curl -X POST http://127.0.0.1:8000/api/v1/tasks \
   -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
-  -d '{"capability":"image.text2img","modelId":"black-forest-labs/FLUX.1-schnell","input":{"prompt":"赛博朋克风格的猫"},"async":true}'
+  -d '{"capability":"image.text2img","modelId":"Tongyi-MAI/Z-Image-Turbo","input":{"prompt":"赛博朋克风格的猫"},"async":true}'
 
 # 查询任务结果（路径 A 内联执行，约 0.5 秒后即可看到 succeeded）
 curl http://127.0.0.1:8000/api/v1/tasks/1 -H "Authorization: Bearer <TOKEN>"
