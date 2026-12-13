@@ -71,7 +71,12 @@ function streamH5(payload: ChatPayload, h: StreamHandlers): () => void {
           if (!line.startsWith('data: ')) continue
           const data = line.slice(6).trim()
           if (data === '[DONE]') { h.onDone(); return }
-          try { h.onDelta(JSON.parse(data).delta) } catch { /* 忽略畸形帧 */ }
+          let obj: { delta?: string; error?: { message?: string } }
+          try { obj = JSON.parse(data) } catch { continue }
+          // 后端未配置密钥 / 调用失败时下发结构化错误帧，直接透出中文原因，
+          // 不再把它当成一段「回答」渲染。
+          if (obj.error) { h.onError(new Error(obj.error.message || '生成失败')); return }
+          if (typeof obj.delta === 'string') h.onDelta(obj.delta)
         }
       }
       h.onDone()
@@ -104,7 +109,10 @@ function streamMiniProgram(payload: ChatPayload, h: StreamHandlers): () => void 
         if (!line.startsWith('data: ')) return
         const data = line.slice(6).trim()
         if (data === '[DONE]') { h.onDone(); return }
-        try { h.onDelta(JSON.parse(data).delta) } catch { /* 忽略畸形帧 */ }
+        let obj: { delta?: string; error?: { message?: string } }
+        try { obj = JSON.parse(data) } catch { return }
+        if (obj.error) { h.onError(new Error(obj.error.message || '生成失败')); return }
+        if (typeof obj.delta === 'string') h.onDelta(obj.delta)
       })
     })
     return () => req.abort()

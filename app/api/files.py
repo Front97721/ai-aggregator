@@ -44,6 +44,8 @@ async def upload_file(
         dest = settings.upload_dir / file_key
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(content)
-        url = f"/static/{file_key}"
+        from app.providers.storage import public_url
+
+        url = public_url(file_key)
 
     return UploadResponse(fileKey=file_key, url=url)

@@ -48,9 +48,14 @@ class Settings(BaseSettings):
     oss_cdn_domain: str = ""
     oss_upload_max_bytes: int = Field(default=52_428_800, gt=0)  # 50MB
 
+    # 对外可访问的服务基址：用于把生成文件 / 上传文件拼成前端可直接加载的绝对 URL。
+    # 本地为 http://localhost:8000；生产改为阿里云 SLB / OSS CDN 域名。
+    public_base_url: str = "http://localhost:8000"
+
     # RAG 与 Provider 模式
     vector_backend: Literal["local", "analyticdb"] = "local"
-    provider_mode: Literal["mock", "live"] = "mock"
+    # 只保留 live：本项目不提供 Mock / 演示模式，未配置真实凭据时调用会明确失败。
+    provider_mode: Literal["live"] = "live"
 
     # 硅基流动 SiliconFlow（OpenAI 兼容接口）
     # 密钥只从环境变量 / .env 读取，禁止硬编码、禁止入库、禁止写日志。

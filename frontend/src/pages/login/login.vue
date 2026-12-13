@@ -2,12 +2,17 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import Icon from '../../components/Icon.vue'
-import { DEMO_PHONE, DEMO_PASSWORD } from '../../config'
 import { fetchMe, goAfterLogin, login, register } from '../../api/auth'
 import { getToken } from '../../api/request'
 import { validateLogin, validateRegister } from '../../utils/validate'
 
 type Mode = 'login' | 'register'
+
+/** 协议简版正文：正式上线前需由法务确认，此处为可读的真实文本而非占位提示。 */
+const AGREEMENTS: Record<string, string> = {
+  '用户协议': '使用本应用即表示你同意：仅将 AI 生成能力用于合法用途；不得生成违反法律法规、侵犯他人权益的内容；生成结果由你自行判断与使用，平台不对生成内容的准确性作保证；账号与配额仅供本人使用。',
+  '隐私政策': '我们仅收集完成服务所必需的信息：账号标识、登录凭证（加密存储）、你主动提交的提示词与文件、以及任务与配额记录。数据用于提供服务与计费，不会出售给第三方。模型调用会将提示词发送至你所选的大模型服务商；你可随时删除账号与相关数据。'
+}
 
 const mode = ref<Mode>('login')
 const account = ref('')
@@ -44,15 +49,6 @@ function switchMode(next: Mode) {
   errMsg.value = ''
 }
 
-function fillDemo() {
-  mode.value = 'login'
-  account.value = DEMO_PHONE
-  password.value = DEMO_PASSWORD
-  confirm.value = DEMO_PASSWORD
-  agreed.value = true
-  errMsg.value = ''
-}
-
 async function submit() {
   if (loading.value) return
   const msg = isLogin.value
@@ -74,13 +70,8 @@ async function submit() {
   }
 }
 
-function quickDemo() {
-  fillDemo()
-  submit()
-}
-
 function showAgreement(name: string) {
-  uni.showToast({ title: `${name}（框架占位）`, icon: 'none' })
+  uni.showModal({ title: name, content: AGREEMENTS[name] || '', showCancel: false })
 }
 </script>
 
@@ -147,14 +138,9 @@ function showAgreement(name: string) {
 
       <view class="btn-primary submit-btn" :class="{ 'btn-disabled': loading }" @tap="submit">{{ submitText }}</view>
 
-      <view class="demo-box">
-        <view class="demo-copy">
-          <text class="demo-title">演示体验</text>
-          <text class="demo-account">{{ DEMO_PHONE }} / {{ DEMO_PASSWORD }}</text>
-        </view>
-        <view class="demo-btn" @tap="quickDemo"><text>一键登录</text></view>
+      <view class="footer-hint">
+        <text>首次使用请切换到「注册」创建账号。</text>
       </view>
-      <view class="fill-line" @tap="fillDemo"><text>仅填充演示账号</text></view>
     </view>
 
     <text class="footer">登录即代表你同意平台服务条款 · AI 生成内容请合规使用</text>
@@ -215,19 +201,10 @@ function showAgreement(name: string) {
 .submit-btn { height: 46px; line-height: 46px; font-size: 15px; }
 .btn-disabled { opacity: .65; }
 
-.demo-box {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+.footer-hint {
   margin-top: 18px; padding: 12px 14px; border-radius: 14px;
   background: rgba(47, 224, 168, .07); border: 1px solid rgba(47, 224, 168, .22);
+  color: #9fb0c4; font-size: 11px; line-height: 1.7;
 }
-.demo-copy { display: flex; flex-direction: column; gap: 4px; }
-.demo-title { font-size: 12px; color: var(--accent); font-weight: 600; }
-.demo-account { font-size: 11px; color: var(--muted); }
-.demo-btn {
-  padding: 7px 14px; border-radius: 999px; flex-shrink: 0;
-  background: var(--accent-dim); border: 1px solid rgba(47,224,168,.45);
-  color: var(--accent); font-size: 12px;
-}
-.fill-line { text-align: center; margin-top: 12px; color: #6f7c90; font-size: 11px; }
 .footer { margin-top: auto; padding-top: 24px; text-align: center; color: #5c687c; font-size: 10px; }
 </style>

@@ -1,4 +1,10 @@
-"""Provider 注册表：根据配置实例化 Provider，屏蔽具体实现类。
+"""Provider 注册表：根据配置实例化真实 Provider，屏蔽具体实现类。
+
+本项目不提供 Mock / 演示模式：
+- 只有 providers.config.yaml 中登记了真实供应商（type=siliconflow*）且
+  SILICONFLOW_API_KEY 已配置时，才会构造真实 Provider。
+- 未配置密钥、或能力尚未接入真实供应商时，构造阶段即抛出
+  PROVIDER_NOT_CONFIGURED，调用链明确失败，绝不返回模拟结果或假文件地址。
 
 接入新供应商：实现 Provider → 在 providers.config.yaml 注册 → 本文件增加工厂分支。
 """
@@ -7,73 +13,53 @@ from __future__ import annotations
 from typing import Any
 
 from app.config import load_providers_config, siliconflow_ready
-from app.providers.base import ModelInfo, Provider
+from app.providers.base import ModelInfo, Provider, ProviderError
 from app.providers.siliconflow_catalog import is_valid_model_id
 from app.providers.text.siliconflow_text import SiliconFlowChatProvider
 from app.providers.image.siliconflow_image import SiliconFlowImageProvider
 
-from app.providers.text.mock_text import MockTextProvider
-from app.providers.image.mock_image import MockImageProvider
-from app.providers.audio.mock_audio import MockAsrProvider
-from app.providers.document.mock_document import MockPdfQaProvider, MockPptProvider
+# 已接入真实供应商的类型
+_REAL_TYPES = ("siliconflow", "siliconflow-image")
 
 
-# provider_id → 构造参数（真实实现在此替换为厂商 SDK 实例）
-_PROVIDER_BUILDERS: dict[str, Any] = {
-    "provider-x-turbo": lambda c: MockTextProvider("provider-x-turbo", c["cost_per_unit"], 100),
-    "provider-x-max": lambda c: MockTextProvider("provider-x-max", c["cost_per_unit"], 600, fail_rate=0.02),
-    "provider-y": lambda c: MockTextProvider("provider-y", c["cost_per_unit"], 300),
-    "provider-a-pro": lambda c: MockImageProvider("provider-a-pro", c["cost_per_unit"], 900),
-    "provider-b-lite": lambda c: MockImageProvider("provider-b-lite", c["cost_per_unit"], 400),
-    "provider-d-asr": lambda c: MockAsrProvider("provider-d-asr", c["cost_per_unit"], 500),
-    "provider-e-ppt": lambda c: MockPptProvider("provider-e-ppt", c["cost_per_unit"], 1000),
-}
-
-# 文档能力标识 → Provider 实现类（用于多能力共用同一 provider 时按任务能力构造）
-_DOC_BUILDERS: dict[str, Any] = {
-    "document.pdf_qa": lambda c: MockPdfQaProvider(c.get("id", "provider-doc"), c.get("cost_per_unit", 0.01)),
-    "document.ppt_gen": lambda c: MockPptProvider(c.get("id", "provider-doc"), c.get("cost_per_unit", 0.02)),
-}
+def _not_configured(provider_id: str, capability: str) -> ProviderError:
+    return ProviderError(
+        f"能力 {capability} 的供应商 {provider_id} 未接入真实模型服务；"
+        "请配置 SILICONFLOW_API_KEY 并在 providers.config.yaml 登记该能力",
+        "PROVIDER_NOT_CONFIGURED",
+    )
 
 
 def _build_provider(provider_id: str, cfg: dict[str, Any], capability: str) -> Provider:
-    # 文档能力优先用专用 Provider（文档问答/PPT），保证 RAG 上下文与文件交付语义正确
-    if capability in _DOC_BUILDERS:
-        builder = _DOC_BUILDERS[capability]
-        doc_cfg = dict(cfg)
-        doc_cfg["id"] = provider_id
-        return builder(doc_cfg)
-    # 硅基流动：仅在 live + 已配置密钥时走真实调用，否则自动回退 Mock（无密钥也能跑通全部流程）
     sf_type = cfg.get("type")
-    if sf_type in ("siliconflow", "siliconflow-image"):
-        cost = cfg.get("cost_per_unit", 0.001)
-        if siliconflow_ready():
-            cls = SiliconFlowImageProvider if sf_type == "siliconflow-image" else SiliconFlowChatProvider
-            return cls(
-                provider_id, str(cfg["model"]), cost,
-                timeout_ms=int(cfg.get("timeout_ms", 60_000)),
-            )
-        return (
-            MockImageProvider(provider_id, cost, 600)
-            if sf_type == "siliconflow-image" else MockTextProvider(provider_id, cost, 200)
+    if sf_type not in _REAL_TYPES:
+        raise _not_configured(provider_id, capability)
+    if not siliconflow_ready():
+        raise ProviderError(
+            "尚未配置硅基流动 API Key：请在 .env 中填写 SILICONFLOW_API_KEY 后重启后端",
+            "PROVIDER_NOT_CONFIGURED",
         )
-    builder = _PROVIDER_BUILDERS.get(provider_id)
-    if builder is None:
-        # 兜底：按能力给一个通用 Mock，保证任何配置都能跑通
-        return MockTextProvider(provider_id, cfg.get("cost_per_unit", 0.001))
-    return builder(cfg)
+    cls = SiliconFlowImageProvider if sf_type == "siliconflow-image" else SiliconFlowChatProvider
+    return cls(
+        provider_id,
+        str(cfg["model"]),
+        cfg.get("cost_per_unit", 0.001),
+        timeout_ms=int(cfg.get("timeout_ms", 60_000)),
+    )
 
 
 def get_provider(provider_id: str, capability: str | None = None) -> Provider:
     cfg_all = load_providers_config()
-    cfg = cfg_all["providers"].get(provider_id, {"cost_per_unit": 0.001})
+    cfg = cfg_all["providers"].get(provider_id)
+    if not cfg:
+        raise _not_configured(provider_id, capability or "")
     return _build_provider(provider_id, cfg, capability or cfg.get("capability", ""))
 
 
 def get_dynamic_provider(model_id: str, capability: str = "text.chat") -> Provider | None:
-    """用户「配置自定义模型」：符合官方 ID 格式且 live 就绪时动态构造真实 Provider。
+    """用户「配置自定义模型」：符合官方 ID 格式且密钥就绪时动态构造真实 Provider。
 
-    对话与文生图两类能力可动态接入；其余能力仍要求配置目录中显式登记模型。
+    对话与文生图两类能力可动态接入；其余能力仍要求配置目录中显式登记真实模型。
     """
     if not siliconflow_ready() or not is_valid_model_id(model_id):
         return None

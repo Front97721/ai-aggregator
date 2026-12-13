@@ -62,7 +62,7 @@ export function redirectToLogin(redirect = ''): void {
   uni.reLaunch({ url, complete: () => { navigating = false } })
 }
 
-/** 确保有 JWT：未登录时统一跳登录页并拒绝请求（不再静默使用演示账号）。 */
+/** 确保有 JWT：未登录时统一跳登录页并拒绝请求。 */
 export function ensureToken(): Promise<void> {
   if (getToken()) return Promise.resolve()
   redirectToLogin()

@@ -1,7 +1,7 @@
 /**
  * 能力清单：创作页大卡片、常用工具、工具页分组共用同一份数据源。
- * enabled 表示后端 providers.config.yaml 中已接入该能力（MVP 5 项）；
- * 未接入项在框架里展示入口，点击给出提示而不发无效请求。
+ * enabled 表示该能力已接入真实模型服务（当前：AI 对话、文生图）；
+ * 未接入真实供应商的能力不会返回模拟结果，点击明确提示而非发出无效请求。
  */
 export type GroupKey = 'image' | 'video' | 'text' | 'office'
 export type ThemeKey = 'teal' | 'purple' | 'blue' | 'indigo'
@@ -48,7 +48,7 @@ export const CAPABILITIES: CapabilityItem[] = [
   { id: 'text.rewrite', name: '文案改写', desc: '多风格润色重写', icon: 'edit', group: 'text', theme: 'blue', enabled: false },
   { id: 'text.summary', name: '总结摘要', desc: '长文提炼要点', icon: 'list', group: 'text', theme: 'indigo', enabled: false },
   // 办公编程
-  { id: 'document.pdf_qa', name: 'PDF 问答', desc: '文档内容提问', icon: 'file', group: 'office', theme: 'teal', enabled: true },
+  { id: 'document.pdf_qa', name: 'PDF 问答', desc: '文档内容提问', icon: 'file', group: 'office', theme: 'teal', enabled: false },
   { id: 'code.helper', name: '代码助手', desc: '生成与解释代码', icon: 'code', group: 'office', theme: 'purple', enabled: false },
   { id: 'code.bugfix', name: 'Bug 诊断', desc: '定位并修复异常', icon: 'bug', group: 'office', theme: 'blue', enabled: false },
   { id: 'code.sql', name: 'SQL 生成', desc: '自然语言转查询', icon: 'database', group: 'office', theme: 'indigo', enabled: false }
@@ -79,5 +79,5 @@ export function openCapability(item: CapabilityItem): void {
     uni.navigateTo({ url: `/pages/task/task?capability=${item.id}` })
     return
   }
-  uni.showToast({ title: `${item.name} 即将开放`, icon: 'none' })
+  uni.showToast({ title: `${item.name} 暂未接入真实模型服务`, icon: 'none' })
 }

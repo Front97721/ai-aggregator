@@ -79,16 +79,6 @@ CREATE TABLE IF NOT EXISTS document_chunks (
   CONSTRAINT fk_chunks_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 开发便利：演示账号（密码明文 "123456" 的 bcrypt 哈希，仅 dev 使用，生产删除）
--- $2b$12$ 前缀为 bcrypt；如需更换用 passlib 重新生成
-INSERT IGNORE INTO users (id, phone, email, password_hash, status, tier)
-VALUES (1, '13800000000', 'demo@example.com',
-        '$2b$12$k3C5mMIAN80MVXoQUxYEO./sD4i1eqbDlzuI7/zSe04imf.eKldBq', 1, 'free');
-
--- 演示账号初始配额
-INSERT IGNORE INTO user_quotas (user_id, capability, remaining) VALUES
-  (1, 'text.chat', 1000),
-  (1, 'image.text2img', 100),
-  (1, 'document.pdf_qa', 100),
-  (1, 'audio.asr', 100),
-  (1, 'document.ppt_gen', 50);
+-- 不预置任何演示 / 测试账号：首次使用通过 /auth/register 注册，
+-- 配额由注册流程按能力自动初始化（见 app/api/auth.py）。
+-- 生产环境同样禁止预置弱口令账号。

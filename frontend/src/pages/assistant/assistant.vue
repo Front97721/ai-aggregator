@@ -13,10 +13,9 @@ const roles = ['文案创作', '提示词优化', '问答学习', '编程助手'
 const role = ref('提示词优化')
 const input = ref('')
 const sending = ref(false)
-const resultText = ref('未来城市夜景，雨后霓虹街道，低机位广角镜头，潮湿地面反射灯光，电影感调色，丰富但清晰的建筑层次')
+const resultText = ref('')
 const messages = ref<Message[]>([
-  { id: 1, role: 'assistant', content: '我可以帮你优化提示词，让图片和视频生成更稳定。请把原始想法发给我。' },
-  { id: 2, role: 'user', content: '帮我生成赛博城市海报的提示词。' }
+  { id: 1, role: 'assistant', content: '你好，我是 AI 助手。选择模型后直接提问，我会调用真实大模型回答。' }
 ])
 let seq = 2
 let cancel: (() => void) | null = null
@@ -67,8 +66,8 @@ async function send() {
           sending.value = false
           if (aiMsg.content) resultText.value = aiMsg.content
         },
-        onError: () => {
-          aiMsg.content = aiMsg.content || '连接失败，请稍后重试'
+        onError: (err: Error) => {
+          aiMsg.content = err.message || '调用失败，请稍后重试'
           aiMsg.streaming = false
           sending.value = false
         }

@@ -2,10 +2,6 @@
 export const API_BASE: string = 'http://localhost:8000/api/v1'
 export const WS_BASE: string = 'ws://localhost:8000/api/v1'
 
-/** 演示账号：仅用于登录页「一键体验」，不再用于静默自动登录。 */
-export const DEMO_PHONE: string = '13800000000'
-export const DEMO_PASSWORD: string = '123456'
-
 /** 错误码 → 统一中文提示（7.3：禁止直接展示后端英文错误）。 */
 export const ERROR_MESSAGES: Record<string, string> = {
   AUTH_REQUIRED: '登录已过期，请重新登录',
@@ -24,7 +20,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   MODEL_CAPABILITY_MISMATCH: '所选模型不适用于当前功能',
   MODEL_NOT_ALLOWED: '当前档位无权使用该模型',
   PROVIDER_UNAVAILABLE: '模型服务繁忙，请稍后重试或换一个模型',
-  PROVIDER_NOT_CONFIGURED: '尚未配置硅基流动密钥，请在 .env 中填写后重启后端',
+  PROVIDER_NOT_CONFIGURED: '尚未配置硅基流动 API Key，请在后端 .env 填写 SILICONFLOW_API_KEY 后重启',
   PROVIDER_AUTH_FAILED: '硅基流动密钥无效或已过期，请重新创建',
   TASK_TIMEOUT: '任务超时，请重试',
   FILE_TOO_LARGE: '文件过大，请选择更小的文件',

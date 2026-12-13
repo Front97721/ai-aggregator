@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.common.errors import AppError, ERRORS
+from app.providers.base import ProviderError
 
 
 def install_exception_handlers(app: FastAPI) -> None:
@@ -32,6 +33,19 @@ def install_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.http_status,
             content={"code": exc.code, "message": exc.message, "traceId": trace_id},
+        )
+
+    @app.exception_handler(ProviderError)
+    async def provider_error_handler(request: Request, exc: ProviderError):
+        """供应商层异常按错误码映射到业务响应，避免「未配置密钥」被吞成 500。"""
+        definition = ERRORS.get(exc.code, ERRORS["PROVIDER_UNAVAILABLE"])
+        return JSONResponse(
+            status_code=definition.http_status,
+            content={
+                "code": definition.code,
+                "message": str(exc) or definition.message,
+                "traceId": uuid.uuid4().hex,
+            },
         )
 
     @app.exception_handler(Exception)

@@ -38,17 +38,21 @@ def get_models(
 
     views: list[ModelView] = []
     default_id = None
+    ready = siliconflow_ready()
     for m in models:
         active = m.status == "active"
         allowed = _TIER_RANK.get(user.tier, 0) >= _TIER_RANK.get(m.min_tier, 0)
-        available = active and allowed
+        # 未配置真实密钥时明确置灰，不展示为「可用」而暗中返回模拟结果
+        available = active and allowed and ready
         if not active:
             reason = "模型已下线"
         elif not allowed:
             reason = f"需要 {m.min_tier.upper()} 档位"
+        elif not ready:
+            reason = "尚未配置 SILICONFLOW_API_KEY，调用会失败"
         else:
             reason = None
-        if m.is_default and available and default_id is None:
+        if m.is_default and active and allowed and default_id is None:
             default_id = m.id
         views.append(ModelView(
             id=m.id,
@@ -72,10 +76,11 @@ def get_provider_status(user: CurrentUser = Depends(get_current_user)):
     ready = siliconflow_ready()
     if ready:
         hint = "已连接硅基流动，模型调用走真实接口"
-    elif s.provider_mode != "live":
-        hint = "演示模式：未启用真实调用，模型结果由模拟供应商返回"
     else:
-        hint = "已开启 live 模式，但 SILICONFLOW_API_KEY 为空"
+        hint = (
+            "未配置 SILICONFLOW_API_KEY：本项目不提供模拟/演示结果，"
+            "模型调用会直接返回 PROVIDER_NOT_CONFIGURED 错误"
+        )
     return ProviderStatusResponse(
         providerMode=s.provider_mode,
         siliconflow=SiliconFlowStatus(

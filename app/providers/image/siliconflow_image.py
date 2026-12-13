@@ -127,6 +127,10 @@ class SiliconFlowImageProvider(Provider):
             raise ProviderError("模型服务响应格式异常") from exc
         if not files:
             raise ProviderError("模型服务未返回图片")
+        # 上游 URL 为带有效期的临时链接，落盘后返回稳定的持久地址
+        from app.providers.storage import persist_generated
+
+        files = await persist_generated(files, timeout=self._timeout)
         return ProviderOutput(
             files=files,
             units=len(files),

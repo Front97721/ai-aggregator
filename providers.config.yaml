@@ -1,6 +1,7 @@
 # 模型与路由配置（对应技术规格说明书 4.3 / 12）
 # 用户可见的 model_id 与具体 Provider 解耦；前端只认 model_id。
 # 变更模型上下线只改 status，配置变更即时生效，无需发版。
+# 本项目不登记 Mock / 演示供应商：只有接入真实供应商的能力才会在前端开放。
 
 models:
   # 能力标识遵循 5.2 命名规范 {类别}.{功能}
@@ -181,84 +182,15 @@ models:
       tag: "订阅优先"
       description: "中杯高画质，Pro 档位可用"
 
-  document.pdf_qa:
-    - id: model-x-max
-      display_name: "旗舰版"
-      vendor: "厂商 X"
-      cost_tier: high
-      speed_tier: normal
-      min_tier: free
-      provider: provider-x-max
-      default: true
-      status: active
-      description: "长文档理解与精确引用"
-    - id: model-y-pro
-      display_name: "创意版"
-      vendor: "厂商 Y"
-      cost_tier: medium
-      speed_tier: normal
-      min_tier: free
-      provider: provider-y
-      status: active
-      description: "擅长总结与开放式提问"
-
-  audio.asr:
-    - id: model-asr-fast
-      display_name: "极速转写"
-      vendor: "厂商 D"
-      cost_tier: low
-      speed_tier: fast
-      min_tier: free
-      provider: provider-d-asr
-      default: true
-      status: active
-      description: "通用场景，速度快"
-    - id: model-asr-accurate
-      display_name: "精准转写"
-      vendor: "厂商 D"
-      cost_tier: medium
-      speed_tier: normal
-      min_tier: free
-      provider: provider-d-asr
-      status: active
-      description: "嘈杂环境与专业术语识别更准"
-
-  document.ppt_gen:
-    - id: model-ppt-standard
-      display_name: "标准排版"
-      vendor: "厂商 E"
-      cost_tier: low
-      speed_tier: fast
-      min_tier: free
-      provider: provider-e-ppt
-      default: true
-      status: active
-      description: "结构清晰，生成快"
-    - id: model-ppt-design
-      display_name: "设计增强"
-      vendor: "厂商 E"
-      cost_tier: high
-      speed_tier: normal
-      min_tier: pro
-      provider: provider-e-ppt
-      status: active
-      description: "版式精美，Pro 专属"
-
 routing:
   text.chat:
     fallback: [deepseek-ai/DeepSeek-V3.1-Terminus, Qwen/Qwen3-8B]
   image.text2img:
     fallback: [Kwai-Kolors/Kolors, black-forest-labs/FLUX.1-schnell]
-  document.pdf_qa:
-    fallback: [model-y-pro]
-  audio.asr:
-    fallback: [model-asr-fast]
-  document.ppt_gen:
-    fallback: [model-ppt-standard]
 
 providers:
   # ---- 硅基流动（type: siliconflow；model 为官方模型 ID）----
-  # live 模式且已配置 SILICONFLOW_API_KEY 时使用真实调用；否则自动回退 Mock。
+  # 仅在已配置 SILICONFLOW_API_KEY 时构造真实 Provider；未配置则调用明确失败，不回退 Mock。
   provider-sf-qwen3-8b:
     type: siliconflow
     model: Qwen/Qwen3-8B
@@ -375,38 +307,3 @@ providers:
     retries: 1
 
   # ---- 其余能力仍用 Mock Provider（语音 / 文档 / PPT）----
-  provider-x-turbo:
-    capability: text.chat
-    cost_per_unit: 0.0004
-    timeout_ms: 30000
-    retries: 1
-  provider-x-max:
-    capability: text.chat
-    cost_per_unit: 0.01
-    timeout_ms: 60000
-    retries: 1
-  provider-y:
-    capability: text.chat
-    cost_per_unit: 0.002
-    timeout_ms: 45000
-    retries: 2
-  provider-a-pro:
-    capability: image.generate
-    cost_per_unit: 0.04
-    timeout_ms: 60000
-    retries: 2
-  provider-b-lite:
-    capability: image.generate
-    cost_per_unit: 0.008
-    timeout_ms: 30000
-    retries: 2
-  provider-d-asr:
-    capability: audio.asr
-    cost_per_unit: 0.002
-    timeout_ms: 60000
-    retries: 2
-  provider-e-ppt:
-    capability: document.parse
-    cost_per_unit: 0.02
-    timeout_ms: 90000
-    retries: 1

@@ -9,12 +9,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+import httpx
 import numpy as np
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.config import get_settings, siliconflow_ready
 from app.models import DocumentChunk
+from app.providers.base import ProviderError
 
 
 @dataclass
@@ -89,14 +91,33 @@ def get_vector_store() -> VectorStore:
 
 
 def embed_text(text: str) -> list[float]:
-    """演示用确定性伪 embedding；生产替换为厂商 embedding API（text.embed）。"""
-    import hashlib
-    import struct
+    """调用硅基流动 /embeddings（BAAI/bge-m3）生成真实向量。
 
-    dims = 32
-    digest = hashlib.sha256(text.encode("utf-8")).digest()
-    vals = [
-        struct.unpack(">f", digest[i:i + 4])[0] for i in range(0, dims * 4, 4)
-    ]
-    norm = np.linalg.norm(vals) or 1.0
-    return [float(v / norm) for v in vals]
+    不再使用哈希伪向量：未配置密钥时明确抛错，绝不返回看似可用的假 embedding。
+    """
+    s = get_settings()
+    if not siliconflow_ready():
+        raise ProviderError(
+            "尚未配置 SILICONFLOW_API_KEY，无法生成真实文档向量",
+            "PROVIDER_NOT_CONFIGURED",
+        )
+    try:
+        with httpx.Client(timeout=s.siliconflow_timeout_ms / 1000) as client:
+            resp = client.post(
+                f"{s.siliconflow_base_url.rstrip('/')}/embeddings",
+                headers={
+                    "Authorization": f"Bearer {s.siliconflow_api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={"model": "BAAI/bge-m3", "input": text},
+            )
+    except httpx.RequestError as exc:
+        raise ProviderError("文档向量服务连接失败") from exc
+    if resp.status_code in (401, 403):
+        raise ProviderError("硅基流动密钥无效或已过期", "PROVIDER_AUTH_FAILED")
+    if resp.status_code != 200:
+        raise ProviderError(f"文档向量服务返回 {resp.status_code}")
+    try:
+        return [float(v) for v in resp.json()["data"][0]["embedding"]]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise ProviderError("文档向量服务响应格式异常") from exc
