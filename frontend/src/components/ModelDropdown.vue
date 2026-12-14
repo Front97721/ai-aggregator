@@ -132,10 +132,10 @@ defineExpose({ getModelId: () => selectedId.value })
     <!-- 下拉浮层：紧凑列表，形态对齐设计稿 -->
     <view v-if="open" class="mask" @tap="open = false" />
     <view v-if="open" class="panel">
-      <view class="panel-head">
+      <!-- <view class="panel-head">
         <text class="panel-status">{{ statusHint }}</text>
         <text class="panel-key">{{ maskedKey ? maskedKey : '未配置密钥' }}</text>
-      </view>
+      </view> -->
       <scroll-view scroll-y class="panel-list">
         <view
           v-for="m in items"
