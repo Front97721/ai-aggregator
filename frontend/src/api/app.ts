@@ -8,13 +8,13 @@ import type {
 } from './types'
 
 /* ---------- 上传 ---------- */
-export function uploadFile(filePath: string, name = 'file'): Promise<{ fileKey: string; url: string }> {
+function uploadToServer(target: { filePath: string } | { file: File }): Promise<{ fileKey: string; url: string }> {
   return new Promise((resolve, reject) => {
     uni.uploadFile({
       url: API_BASE + '/files/upload',
-      filePath,
-      name,
+      name: 'file',
       header: { Authorization: `Bearer ${getToken()}` },
+      ...target,
       success: (res) => {
         try {
           const body = JSON.parse(res.data) as { fileKey?: string; url?: string; code?: string }
@@ -30,6 +30,15 @@ export function uploadFile(filePath: string, name = 'file'): Promise<{ fileKey: 
       fail: () => reject(new ApiError('NETWORK_ERROR'))
     })
   })
+}
+
+export function uploadFile(filePath: string): Promise<{ fileKey: string; url: string }> {
+  return uploadToServer({ filePath })
+}
+
+/** H5 页面内录音：直接把内存中的音频文件上传，无需先保存为本地文件。 */
+export function uploadAudioFile(file: File): Promise<{ fileKey: string; url: string }> {
+  return uploadToServer({ file })
 }
 
 /* ---------- 素材 ---------- */
