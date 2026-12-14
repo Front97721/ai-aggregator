@@ -16,7 +16,7 @@ from app.domain.capabilities.registry import to_provider_input
 from app.domain.moderation.moderation import require_output_passed
 from app.domain.router.router import resolve_with_failover
 from app.domain.tasks.state_machine import assert_transition
-from app.models import Task, User
+from app.models import Asset, Task, User
 from app.providers.base import ProviderError, ProviderOutput
 from app.workers.celery_app import celery_app
 
@@ -43,13 +43,33 @@ async def _execute(task_id: int) -> None:
 
         inp = to_provider_input(task.capability, task.input or {})
 
-        # 文档问答：注入 RAG 检索上下文
+        # 文档问答：解析 PDF 并注入 RAG 检索上下文
         if task.capability == "document.pdf_qa":
-            from app.rag.pipeline import retrieve_context
+            from app.rag.pipeline import ingest_pdf, retrieve_context
+
             file_keys = inp.files or ([inp.params["fileKey"]] if "fileKey" in inp.params else [])
             if file_keys:
+                file_key = file_keys[0]
+                if file_key.lower().endswith(".pdf"):
+                    from sqlalchemy import func, select
+
+                    from app.models import DocumentChunk
+                    from app.providers.storage import local_file_path
+
+                    has_chunks = db.execute(
+                        select(func.count()).select_from(DocumentChunk).where(
+                            DocumentChunk.file_key == file_key
+                        )
+                    ).scalar() or 0
+                    if not has_chunks:
+                        ingest_pdf(db, task.user_id, file_key, str(local_file_path(file_key)))
+                        db.commit()
                 context = retrieve_context(db, file_keys, inp.params.get("question", ""))
                 inp.params["context"] = context
+                if inp.messages:
+                    inp.messages[-1]["content"] = (
+                        f"文档片段：\n{context}\n\n问题：{inp.params.get('question', '')}"
+                    )
 
         output: ProviderOutput | None = None
         resolved = None
@@ -89,6 +109,7 @@ async def _execute(task_id: int) -> None:
             "files": output.files,
         }
         task.output = result
+        _record_assets(db, task, output)
         settle(
             db, task,
             actual_weight=resolved.quota_weight,
@@ -106,6 +127,32 @@ async def _execute(task_id: int) -> None:
             db.commit()
     finally:
         db.close()
+
+
+def _record_assets(db, task: Task, output: ProviderOutput) -> None:
+    """把生成产物登记到素材库，支撑「素材与作品」页的真实展示与收藏。"""
+    if not output.files:
+        return
+    cap = task.capability or ""
+    if cap.startswith("image."):
+        asset_type = "image"
+    elif cap.startswith("video."):
+        asset_type = "video"
+    elif cap == "audio.tts":
+        asset_type = "audio"
+    else:
+        return
+    existing = db.query(Asset).filter(Asset.task_id == task.id).count()
+    if existing:
+        return
+    raw_input = task.input or {}
+    title = str(raw_input.get("prompt") or raw_input.get("question") or "AI 生成")[:80]
+    for url in output.files:
+        db.add(Asset(
+            user_id=task.user_id, task_id=task.id, capability=task.capability,
+            type=asset_type, title=title, url=url, source="generated",
+        ))
+    db.flush()
 
 
 @celery_app.task(name="app.workers.task_worker.execute_task", bind=True, max_retries=0)

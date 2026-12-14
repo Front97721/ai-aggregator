@@ -5,25 +5,29 @@ import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
 import { currentUser, fetchMe, logout } from '../../api/auth'
 import { getToken, redirectToLogin, request } from '../../api/request'
-import type { AuthUser, QuotaResult } from '../../api/types'
+import { getMyStats } from '../../api/app'
+import type { AuthUser, QuotaResult, UserStats } from '../../api/types'
 import { TIER_LABEL, displayName } from '../../utils/validate'
 
 interface MenuItem { label: string; icon: string; route?: string }
 const menus: MenuItem[] = [
-  { label: '订单记录', icon: 'order' },
-  { label: '支付管理', icon: 'card' },
-  { label: '提示词收藏', icon: 'star' },
-  { label: '模型偏好', icon: 'sparkle', route: '/pages/task/task?capability=image.text2img' },
-  { label: '帮助与反馈', icon: 'shield' },
-  { label: '账号安全', icon: 'settings' }
+  { label: '订单记录', icon: 'order', route: '/pages/profile/orders' },
+  { label: '支付管理', icon: 'card', route: '/pages/profile/payment' },
+  { label: '提示词收藏', icon: 'star', route: '/pages/profile/prompts' },
+  { label: '模型偏好', icon: 'sparkle', route: '/pages/profile/prefs' },
+  { label: '帮助与反馈', icon: 'shield', route: '/pages/profile/help' },
+  { label: '账号安全', icon: 'settings', route: '/pages/profile/security' }
 ]
 
-/** MVP 五项能力初始额度合计，用于进度条计算。 */
-const INITIAL_QUOTA = 1350
+/** 新用户全部能力初始额度合计，用于额度进度条。 */
+const INITIAL_QUOTA = 4630
 const user = ref<AuthUser | null>(currentUser())
-const quotaTotal = ref<number | null>(null)
+const stats = ref<UserStats | null>(null)
+const quotas = ref<QuotaResult | null>(null)
+const showBenefits = ref(false)
 const nickname = computed(() => displayName(user.value))
 const tierLabel = computed(() => TIER_LABEL[user.value?.tier || 'free'] || '免费版')
+const quotaTotal = computed(() => stats.value?.quotaTotal ?? null)
 const progressWidth = computed(() => {
   if (quotaTotal.value === null) return '0%'
   return Math.max(0, Math.min(100, (quotaTotal.value / INITIAL_QUOTA) * 100)).toFixed(1) + '%'
@@ -31,17 +35,20 @@ const progressWidth = computed(() => {
 
 onShow(() => {
   user.value = currentUser()
-  if (!getToken()) { quotaTotal.value = null; return }
+  if (!getToken()) { stats.value = null; quotas.value = null; return }
   // 服务端登录态为准：失效时由 request.ts 统一清态并跳登录页
   fetchMe().then((u) => { user.value = u }).catch(() => {})
-  request<QuotaResult>({ url: '/me/quota' })
-    .then((r) => { quotaTotal.value = r.quotas.reduce((sum, q) => sum + q.remaining, 0) })
-    .catch(() => {})
+  loadData()
 })
+
+async function loadData() {
+  try { stats.value = await getMyStats() } catch { /* ignore */ }
+  try { quotas.value = await request<QuotaResult>({ url: '/me/quota' }) } catch { /* ignore */ }
+}
 
 function open(item: MenuItem) {
   if (item.route) { uni.navigateTo({ url: item.route }); return }
-  toast(`${item.label}（框架占位）`)
+  toast(`${item.label}`)
 }
 function toast(title: string) {
   uni.showToast({ title, icon: 'none' })
@@ -57,19 +64,31 @@ function onLogout() {
     success: (res) => { if (res.confirm) logout() }
   })
 }
+function goPayment() { uni.navigateTo({ url: '/pages/profile/payment' }) }
+function goSearch() { uni.navigateTo({ url: '/pages/tools/tools' }) }
+function moreActions() {
+  uni.showActionSheet({
+    itemList: ['帮助与反馈', '账号安全', '退出登录'],
+    success: (res) => {
+      if (res.tapIndex === 0) uni.navigateTo({ url: '/pages/profile/help' })
+      else if (res.tapIndex === 1) uni.navigateTo({ url: '/pages/profile/security' })
+      else onLogout()
+    }
+  })
+}
 </script>
 
 <template>
   <view class="page-shell">
     <view class="nav">
-      <text class="nav-title">　</text>
+      <text class="nav-title">我的</text>
       <view class="nav-actions">
-        <Icon name="search" :size="21" />
-        <Icon name="more" :size="21" />
+        <Icon name="search" :size="21" @tap="goSearch" />
+        <Icon name="more" :size="21" @tap="moreActions" />
       </view>
     </view>
 
-    <!-- 用户信息（真实登录态） -->
+    <!-- 用户信息（真实登录态 + 真实统计） -->
     <view class="profile card">
       <view class="row profile-top">
         <view class="big-avatar"><text class="big-avatar-text">{{ user ? 'AI' : '?' }}</text></view>
@@ -81,14 +100,14 @@ function onLogout() {
           </view>
         </view>
         <view class="row profile-icons">
-          <Icon name="card" :size="19" />
+          <Icon name="card" :size="19" @tap="goPayment" />
           <Icon name="settings" :size="19" />
         </view>
       </view>
       <view class="stat-row">
-        <view class="stat"><text class="stat-num">128</text><text class="stat-label">作品</text></view>
-        <view class="stat"><text class="stat-num">264</text><text class="stat-label">生成次数</text></view>
-        <view class="stat"><text class="stat-num">36</text><text class="stat-label">收藏</text></view>
+        <view class="stat"><text class="stat-num">{{ stats?.works ?? '--' }}</text><text class="stat-label">作品</text></view>
+        <view class="stat"><text class="stat-num">{{ stats?.generations ?? '--' }}</text><text class="stat-label">生成次数</text></view>
+        <view class="stat"><text class="stat-num">{{ stats?.favorites ?? '--' }}</text><text class="stat-label">收藏</text></view>
       </view>
     </view>
 
@@ -104,8 +123,8 @@ function onLogout() {
       </view>
       <view class="progress"><view class="progress-fill" :style="{ width: progressWidth }" /></view>
       <view class="row quota-actions">
-        <view class="btn-primary quota-btn" @tap="toast('补充额度')">补充额度</view>
-        <view class="btn-ghost quota-btn" @tap="toast('查看权益')">查看权益</view>
+        <view class="btn-primary quota-btn" @tap="goPayment">补充额度</view>
+        <view class="btn-ghost quota-btn" @tap="showBenefits = true">查看权益</view>
       </view>
     </view>
 
@@ -120,6 +139,23 @@ function onLogout() {
     <!-- 账号操作 -->
     <view v-if="user" class="btn-ghost logout-btn" @tap="onLogout">退出登录</view>
     <view v-else class="btn-primary logout-btn" @tap="goLogin">登录 / 注册</view>
+
+    <!-- 权益弹窗 -->
+    <view v-if="showBenefits" class="mask" @tap="showBenefits = false" />
+    <view v-if="showBenefits" class="dialog">
+      <text class="dialog-title">会员权益</text>
+      <text class="dialog-sub">当前档位：{{ tierLabel }}。各能力剩余额度如下：</text>
+      <scroll-view scroll-y class="quota-list">
+        <view v-for="q in quotas?.quotas || []" :key="q.capability" class="quota-row">
+          <text class="quota-cap">{{ q.capability }}</text>
+          <text class="quota-num">{{ q.remaining }} 次</text>
+        </view>
+      </scroll-view>
+      <view class="dialog-actions">
+        <view class="dialog-btn ghost" @tap="showBenefits = false"><text>关闭</text></view>
+        <view class="dialog-btn primary" @tap="showBenefits = false; goPayment()"><text>补充额度</text></view>
+      </view>
+    </view>
 
     <TabBar current="profile" />
   </view>
@@ -167,4 +203,21 @@ function onLogout() {
 .menu-left { gap: 12px; }
 .menu-label { font-size: 13.5px; color: #dbe5f0; }
 .logout-btn { margin-top: 18px; width: 100%; }
+
+.mask { position: fixed; inset: 0; z-index: 200; background: rgba(4, 8, 15, .55); }
+.dialog {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 230;
+  width: 86%; max-width: 360px; padding: 20px; box-sizing: border-box;
+  background: #1b2333; border: 1px solid rgba(255,255,255,.14); border-radius: 18px;
+}
+.dialog-title { font-size: 16px; font-weight: 700; display: block; }
+.dialog-sub { font-size: 11.5px; color: #8b97ab; display: block; margin: 8px 0 12px; line-height: 1.6; }
+.quota-list { max-height: 240px; }
+.quota-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.quota-cap { font-size: 12px; color: #c6d2e0; }
+.quota-num { font-size: 12px; color: #2fe0a8; font-weight: 600; }
+.dialog-actions { display: flex; gap: 10px; margin-top: 18px; }
+.dialog-btn { flex: 1; height: 38px; line-height: 38px; text-align: center; border-radius: 999px; font-size: 13px; }
+.dialog-btn.ghost { border: 1px solid rgba(255,255,255,.16); color: #c6d2e0; }
+.dialog-btn.primary { background: linear-gradient(95deg, #36e6b0, #2ecbc0); color: #05231b; font-weight: 700; }
 </style>

@@ -156,3 +156,145 @@ class SuccessResponse(BaseModel):
 class UploadResponse(BaseModel):
     fileKey: str
     url: str
+
+
+# ---------- 素材与作品 ----------
+class AssetView(BaseModel):
+    id: int
+    type: str
+    title: str
+    url: str
+    favorite: bool
+    folderId: int | None = None
+    source: str
+    capability: str | None = None
+    createdAt: datetime | None = None
+
+
+class AssetStats(BaseModel):
+    works: int
+    favorites: int
+    recent: int
+
+
+class AssetListResponse(BaseModel):
+    items: list[AssetView]
+    stats: AssetStats
+
+
+class CreateAssetRequest(BaseModel):
+    url: str = Field(min_length=1)
+    type: str = Field(pattern="^(image|video|audio|document)$")
+    title: str = ""
+    folderId: int | None = None
+
+
+class UpdateAssetRequest(BaseModel):
+    favorite: bool | None = None
+    folderId: int | None = None
+    title: str | None = None
+
+
+class FolderView(BaseModel):
+    id: int
+    name: str
+    count: int = 0
+    createdAt: datetime | None = None
+
+
+class CreateFolderRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+# ---------- AI 助手会话 ----------
+class ConversationView(BaseModel):
+    id: int
+    title: str
+    modelId: str | None = None
+    updatedAt: datetime | None = None
+
+
+class ChatMessageView(BaseModel):
+    id: int
+    role: str
+    content: str
+    createdAt: datetime | None = None
+
+
+class ConversationDetail(ConversationView):
+    messages: list[ChatMessageView]
+
+
+class CreateConversationRequest(BaseModel):
+    title: str = "新对话"
+    modelId: str | None = None
+
+
+class AppendMessageRequest(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str
+    modelId: str | None = None
+
+
+# ---------- 提示词收藏 / 反馈 / 订单 / 账号 ----------
+class PromptFavoriteView(BaseModel):
+    id: int
+    title: str
+    content: str
+    createdAt: datetime | None = None
+
+
+class CreatePromptFavoriteRequest(BaseModel):
+    title: str = ""
+    content: str = Field(min_length=1)
+
+
+class FeedbackView(BaseModel):
+    id: int
+    content: str
+    contact: str | None = None
+    createdAt: datetime | None = None
+
+
+class CreateFeedbackRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+    contact: str | None = Field(default=None, max_length=120)
+
+
+class OrderView(BaseModel):
+    id: int
+    orderNo: str
+    title: str
+    amount: float
+    quotaGranted: int
+    status: str
+    createdAt: datetime | None = None
+
+
+class QuotaPackView(BaseModel):
+    id: str
+    name: str
+    quota: int
+    price: float
+
+
+class CreateOrderRequest(BaseModel):
+    packId: str
+
+
+class ChangePasswordRequest(BaseModel):
+    oldPassword: str = Field(min_length=6, max_length=64)
+    newPassword: str = Field(min_length=6, max_length=64)
+
+
+class UserStatsView(BaseModel):
+    works: int
+    generations: int
+    favorites: int
+    quotaTotal: int
+
+
+class ModelPrefItem(BaseModel):
+    capability: str
+    name: str
+    modelId: str | None = None

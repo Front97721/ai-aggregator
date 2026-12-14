@@ -11,6 +11,7 @@ from app.common.errors import AppError
 from app.common.token_blacklist import revoke
 from app.config import get_settings
 from app.database import get_db
+from app.domain.billing.quota import DEFAULT_QUOTAS
 from app.models import User, UserQuota
 from app.schemas import (
     LoginRequest, RegisterRequest, SuccessResponse, TokenResponse, UserView,
@@ -18,15 +19,6 @@ from app.schemas import (
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# MVP 五项能力的初始配额
-_DEFAULT_QUOTAS = {
-    "text.chat": 1000,
-    "image.text2img": 100,
-    "document.pdf_qa": 100,
-    "audio.asr": 100,
-    "document.ppt_gen": 50,
-}
 
 
 def _user_view(user: User) -> UserView:
@@ -87,7 +79,7 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
     )
     db.add(user)
     db.flush()
-    for cap, amount in _DEFAULT_QUOTAS.items():
+    for cap, amount in DEFAULT_QUOTAS.items():
         db.add(UserQuota(user_id=user.id, capability=cap, remaining=amount))
     db.commit()
     db.refresh(user)

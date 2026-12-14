@@ -17,9 +17,25 @@ from app.providers.base import ModelInfo, Provider, ProviderError
 from app.providers.siliconflow_catalog import is_valid_model_id
 from app.providers.text.siliconflow_text import SiliconFlowChatProvider
 from app.providers.image.siliconflow_image import SiliconFlowImageProvider
+from app.providers.image.siliconflow_image_edit import SiliconFlowImageEditProvider
+from app.providers.audio.siliconflow_tts import SiliconFlowTTSProvider
+from app.providers.audio.siliconflow_asr import SiliconFlowASRProvider
+from app.providers.video.siliconflow_video import SiliconFlowVideoProvider
 
 # 已接入真实供应商的类型
-_REAL_TYPES = ("siliconflow", "siliconflow-image")
+_REAL_TYPES = (
+    "siliconflow", "siliconflow-image", "siliconflow-image-edit",
+    "siliconflow-tts", "siliconflow-asr", "siliconflow-video",
+)
+
+_PROVIDER_CLASSES = {
+    "siliconflow": SiliconFlowChatProvider,
+    "siliconflow-image": SiliconFlowImageProvider,
+    "siliconflow-image-edit": SiliconFlowImageEditProvider,
+    "siliconflow-tts": SiliconFlowTTSProvider,
+    "siliconflow-asr": SiliconFlowASRProvider,
+    "siliconflow-video": SiliconFlowVideoProvider,
+}
 
 
 def _not_configured(provider_id: str, capability: str) -> ProviderError:
@@ -39,7 +55,7 @@ def _build_provider(provider_id: str, cfg: dict[str, Any], capability: str) -> P
             "尚未配置硅基流动 API Key：请在 .env 中填写 SILICONFLOW_API_KEY 后重启后端",
             "PROVIDER_NOT_CONFIGURED",
         )
-    cls = SiliconFlowImageProvider if sf_type == "siliconflow-image" else SiliconFlowChatProvider
+    cls = _PROVIDER_CLASSES[sf_type]
     return cls(
         provider_id,
         str(cfg["model"]),

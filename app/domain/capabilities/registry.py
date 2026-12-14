@@ -9,12 +9,55 @@ from app.common.errors import AppError
 from app.providers.base import ProviderInput
 
 SUPPORTED_CAPABILITIES: dict[str, str] = {
-    "text.chat": "AI 对话",
+    "text.chat": "AI 助手",
+    "text.prompt": "提示词优化",
+    "text.rewrite": "文案改写",
+    "text.summary": "总结摘要",
+    "code.helper": "代码助手",
+    "code.bugfix": "Bug 诊断",
+    "code.sql": "SQL 生成",
     "image.text2img": "文生图",
-    "document.pdf_qa": "文档问答",
-    "audio.asr": "语音转文字",
-    "document.ppt_gen": "AI 生成 PPT",
+    "image.img2img": "图生图",
+    "image.outpaint": "扩图",
+    "image.matte": "抠图",
+    "video.text2video": "文生视频",
+    "video.img2video": "图生视频",
+    "video.subtitle": "自动字幕",
+    "audio.tts": "配音",
+    "document.pdf_qa": "PDF 问答",
 }
+
+# 文本类能力的系统提示词：让同一个真实对话模型产出结构化、可用的结果
+_SYSTEM_PROMPTS: dict[str, str] = {
+    "text.chat": "你是 AI 助手，回答准确、简洁、可执行。",
+    "text.prompt": (
+        "你是资深 AI 绘画提示词工程师。把用户的想法改写成一段可直接用于文生图模型的中文提示词，"
+        "补充主体、风格、光线、构图、画质与镜头细节；只输出优化后的提示词正文，不要解释。"
+    ),
+    "text.rewrite": (
+        "你是文案编辑。按要求对用户提供的原文进行改写润色，保留原意，输出改写后的正文，不要附加说明。"
+    ),
+    "text.summary": (
+        "你是内容分析专家。对用户提供的长文做结构化总结：先给出一句话结论，再列出 3-6 条要点，"
+        "必要时标注关键数据。使用中文。"
+    ),
+    "code.helper": (
+        "你是资深软件工程师。根据需求给出可直接运行的代码，说明关键设计与依赖；"
+        "代码使用 Markdown 代码块并标注语言。"
+    ),
+    "code.bugfix": (
+        "你是调试专家。分析用户给出的报错信息或代码，指出根因，给出最小修复方案与修复后的代码。"
+    ),
+    "code.sql": (
+        "你是数据库专家。把自然语言需求转换为标准 SQL，必要时给出表结构假设与优化建议；"
+        "SQL 用代码块输出。"
+    ),
+    "document.pdf_qa": (
+        "你是文档问答助手。只能依据给出的文档片段回答，片段中没有的信息要明确说明「文档中未提及」。"
+    ),
+}
+
+_TEXT_CAPABILITIES = set(_SYSTEM_PROMPTS)
 
 
 def assert_supported(capability: str) -> None:
@@ -23,7 +66,7 @@ def assert_supported(capability: str) -> None:
 
 
 def to_provider_input(capability: str, input_data: dict) -> ProviderInput:
-    """把 API 的 input 对象适配为统一的 ProviderInput。"""
+    """把 API 的 input 对象适配为统一的 ProviderInput（含各工具的提示词工程）。"""
     prompt = input_data.get("prompt")
     params = dict(input_data.get("params") or {})
     files = list(input_data.get("files") or [])
@@ -32,13 +75,54 @@ def to_provider_input(capability: str, input_data: dict) -> ProviderInput:
     if capability in ("document.pdf_qa",):
         if input_data.get("fileKey"):
             files.append(input_data["fileKey"])
-        if input_data.get("question"):
-            params["question"] = input_data["question"]
-    if capability == "audio.asr" and input_data.get("fileKey"):
+        question = input_data.get("question") or prompt or ""
+        params["question"] = question
+        context = params.get("context") or ""
+        user = f"文档片段：\n{context}\n\n问题：{question}" if context else question
+        return ProviderInput(
+            prompt=question,
+            messages=[{"role": "system", "content": _SYSTEM_PROMPTS[capability]},
+                      {"role": "user", "content": user}],
+            files=files, params=params,
+        )
+
+    if capability == "video.subtitle" and input_data.get("fileKey"):
         files.append(input_data["fileKey"])
         if input_data.get("language"):
             params["language"] = input_data["language"]
-    if capability == "document.ppt_gen" and input_data.get("topic"):
-        prompt = prompt or input_data["topic"]
+
+    if capability in ("image.img2img", "image.outpaint", "image.matte", "video.img2video"):
+        if input_data.get("fileKey"):
+            files.append(input_data["fileKey"])
+        # 未填提示词时给各图像编辑能力一个可执行的默认指令
+        defaults = {
+            "image.img2img": "保持主体不变，按参考图风格生成一张高质量新画面",
+            "image.outpaint": "延展画面边界，补全周围场景，保持透视与光影自然衔接",
+            "image.matte": "抠出画面主体，置于纯白背景中央，边缘干净，无多余元素",
+            "video.img2video": "让画面自然流动，镜头缓慢推进，保持主体一致",
+        }
+        if not prompt:
+            prompt = defaults.get(capability, "")
+
+    if capability == "audio.tts":
+        text = prompt or ""
+        if not text.strip():
+            raise AppError("INVALID_PARAMS", "配音文本不能为空")
+        return ProviderInput(prompt=text.strip(), params=params, files=files)
+
+    if capability in _TEXT_CAPABILITIES and capability != "text.chat":
+        style = params.get("style")
+        extra = f"\n要求：{style}" if style else ""
+        source = (prompt or "").strip()
+        if not source:
+            raise AppError("INVALID_PARAMS", "请输入内容")
+        return ProviderInput(
+            prompt=source,
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPTS[capability] + extra},
+                {"role": "user", "content": source},
+            ],
+            params=params, files=files,
+        )
 
     return ProviderInput(prompt=prompt, messages=messages, files=files, params=params)

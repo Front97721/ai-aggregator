@@ -85,3 +85,59 @@ export interface QuotaResult {
   tier: string
   quotas: QuotaItem[]
 }
+
+/* ---------- 素材与作品 ---------- */
+export type AssetType = 'image' | 'video' | 'audio' | 'document'
+
+export interface AssetItem {
+  id: number
+  type: AssetType
+  title: string
+  url: string
+  favorite: boolean
+  folderId: number | null
+  source: 'generated' | 'upload'
+  capability: string | null
+  createdAt: string | null
+}
+
+export interface AssetStats { works: number; favorites: number; recent: number }
+
+export interface AssetList { items: AssetItem[]; stats: AssetStats }
+
+export interface FolderItem { id: number; name: string; count: number; createdAt: string | null }
+
+/* ---------- AI 助手会话 ---------- */
+export interface ConversationItem {
+  id: number
+  title: string
+  modelId: string | null
+  updatedAt: string | null
+}
+
+export interface ConversationMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: string | null
+}
+
+export interface ConversationDetail extends ConversationItem {
+  messages: ConversationMessage[]
+}
+
+/* ---------- 我的 ---------- */
+export interface PromptFavorite { id: number; title: string; content: string; createdAt: string | null }
+export interface FeedbackItem { id: number; content: string; contact: string | null; createdAt: string | null }
+export interface OrderItem {
+  id: number
+  orderNo: string
+  title: string
+  amount: number
+  quotaGranted: number
+  status: string
+  createdAt: string | null
+}
+export interface QuotaPack { id: string; name: string; quota: number; price: number }
+export interface UserStats { works: number; generations: number; favorites: number; quotaTotal: number }
+export interface ModelPrefItem { capability: string; name: string; modelId: string | null }

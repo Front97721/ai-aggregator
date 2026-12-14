@@ -21,6 +21,30 @@
       "style": { "navigationBarTitleText": "我的", "navigationStyle": "custom" }
     },
     {
+      "path": "pages/profile/orders",
+      "style": { "navigationBarTitleText": "订单记录", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/payment",
+      "style": { "navigationBarTitleText": "支付管理", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/prompts",
+      "style": { "navigationBarTitleText": "提示词收藏", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/prefs",
+      "style": { "navigationBarTitleText": "模型偏好", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/help",
+      "style": { "navigationBarTitleText": "帮助与反馈", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/security",
+      "style": { "navigationBarTitleText": "账号安全", "navigationStyle": "custom" }
+    },
+    {
       "path": "pages/task/task",
       "style": { "navigationBarTitleText": "创作", "navigationStyle": "custom" }
     },

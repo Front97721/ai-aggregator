@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api import auth, chat, files, models, quota, tasks
+from app.api import account, assets, auth, chat, chat_history, files, models, quota, tasks
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -11,5 +11,8 @@ api_router.include_router(auth.router)
 api_router.include_router(models.router)
 api_router.include_router(tasks.router)
 api_router.include_router(chat.router)
+api_router.include_router(chat_history.router)
 api_router.include_router(files.router)
 api_router.include_router(quota.router)
+api_router.include_router(account.router)
+api_router.include_router(assets.router)

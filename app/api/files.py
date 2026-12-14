@@ -26,8 +26,8 @@ async def upload_file(
     content = await file.read()
     if len(content) > settings.oss_upload_max_bytes:
         raise AppError("FILE_TOO_LARGE")
-    ext = Path(file.filename or "file").suffix
-    file_key = f"uploads/{user.id}/{uuid.uuid4().hex}{ext}"
+    ext = Path(file.filename or "file").suffix.lower()
+    file_key = f"{user.id}/{uuid.uuid4().hex}{ext}"
 
     if settings.oss_bucket and settings.oss_access_key_id:
         import oss2
@@ -40,7 +40,7 @@ async def upload_file(
             else f"https://{settings.oss_bucket}.{settings.oss_endpoint}/{file_key}"
         )
     else:
-        # 本地兜底
+        # 本地兜底：uploads/<user_id>/<uuid><ext>，与 storage.local_file_path 保持一致
         dest = settings.upload_dir / file_key
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(content)

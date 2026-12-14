@@ -39,6 +39,49 @@ def _write(content: bytes, suffix: str = ".png") -> str:
     return public_url(key)
 
 
+def _safe_suffix(filename: str) -> str:
+    """只保留白名单扩展名，避免路径穿越与任意后缀写入。"""
+    ext = Path(filename or "").suffix.lower()
+    return ext if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".wav", ".m4a", ".mp4", ".pdf") else ".bin"
+
+
+def persist_bytes(content: bytes, filename: str = "output.bin") -> str:
+    """把二进制产物（图片/音频/视频）落盘并返回持久绝对地址。"""
+    return _write(content, _safe_suffix(filename))
+
+
+def local_file_path(file_key: str) -> Path:
+    """把 uploads/ 相对 key 解析为本机绝对路径（防路径穿越）。"""
+    settings = get_settings()
+    base = settings.upload_dir.resolve()
+    path = (base / file_key.replace("uploads/", "", 1)).resolve()
+    if base not in path.parents and path != base:
+        raise ValueError("非法的文件路径")
+    return path
+
+
+async def file_key_bytes(file_key: str, timeout: float = 30.0) -> bytes:
+    """读取已上传文件的字节：本地 uploads/ 或 http(s) 地址。"""
+    if file_key.startswith(("http://", "https://")):
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            resp = await client.get(file_key)
+        if resp.status_code != 200 or not resp.content:
+            raise ValueError(f"下载文件失败（{resp.status_code}）")
+        return resp.content
+    return local_file_path(file_key).read_bytes()
+
+
+async def file_key_to_data_uri(file_key: str, timeout: float = 30.0) -> str:
+    """把上传文件或远程地址转成 data URI，供图像编辑/视频首帧接口使用。"""
+    raw = await file_key_bytes(file_key, timeout)
+    suffix = _safe_suffix(file_key.split("?")[0])
+    mime = {
+        ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+        ".webp": "image/webp", ".gif": "image/gif",
+    }.get(suffix, "image/png")
+    return f"data:{mime};base64,{base64.b64encode(raw).decode()}"
+
+
 def _decode_data_uri(uri: str) -> tuple[bytes, str] | None:
     """解析 data:image/png;base64,xxx，返回 (字节, 扩展名)。"""
     if not uri.startswith("data:") or "," not in uri:
@@ -58,6 +101,21 @@ def _decode_data_uri(uri: str) -> tuple[bytes, str] | None:
         "image/gif": ".gif",
     }.get(mime, ".png")
     return raw, ext
+
+
+def _sniff_ext(content: bytes) -> str:
+    """部分 CDN 返回 application/octet-stream，用文件头识别真实类型。"""
+    if len(content) >= 12 and content[4:8] == b"ftyp":
+        return ".mp4"
+    if content.startswith(b"\x89PNG"):
+        return ".png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if content.startswith(b"ID3") or content[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return ".mp3"
+    if content[:4] == b"RIFF" and content[8:12] == b"WAVE":
+        return ".wav"
+    return ".png"
 
 
 async def persist_generated(files: list[str], timeout: float = 30.0) -> list[str]:
@@ -83,7 +141,11 @@ async def persist_generated(files: list[str], timeout: float = 30.0) -> list[str
                 "image/png": ".png",
                 "image/jpeg": ".jpg",
                 "image/webp": ".webp",
-            }.get(ctype, ".png")
+                "audio/mpeg": ".mp3",
+                "audio/mp3": ".mp3",
+                "audio/wav": ".wav",
+                "video/mp4": ".mp4",
+            }.get(ctype) or _sniff_ext(resp.content)
             out.append(_write(resp.content, ext))
         except (httpx.RequestError, ValueError) as exc:
             # 保留上游真实地址，保证结果不是假数据；仅记录可诊断信息

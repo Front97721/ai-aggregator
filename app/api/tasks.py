@@ -5,6 +5,9 @@
 """
 from __future__ import annotations
 
+import asyncio
+import threading
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -17,9 +20,18 @@ from app.domain.moderation.moderation import require_input_passed
 from app.domain.router.router import resolve_selection
 from app.models import Task
 from app.schemas import CreateTaskRequest, CreateTaskResponse, TaskView
+from app.workers.task_worker import _execute as run_task_async
 from app.workers.task_worker import execute_task
 
 router = APIRouter(prefix="/tasks", tags=["任务"])
+
+
+def _dispatch(task_id: int, capability: str) -> None:
+    """视频类任务耗时长（分钟级），放到后台线程执行，避免阻塞创建请求。"""
+    if capability.startswith("video."):
+        threading.Thread(target=lambda: asyncio.run(run_task_async(task_id)), daemon=True).start()
+        return
+    execute_task.delay(task_id)
 
 
 def _to_view(task: Task) -> TaskView:
@@ -69,7 +81,7 @@ async def create_task(
     db.refresh(task)
 
     # 投递异步任务
-    execute_task.delay(task.id)
+    _dispatch(task.id, req.capability)
     return CreateTaskResponse(
         taskId=str(task.id),
         status="queued",
@@ -111,7 +123,7 @@ def retry_task(
     task.status = "queued"
     task.error_code = None
     db.commit()
-    execute_task.delay(task.id)
+    _dispatch(task.id, task.capability)
     return CreateTaskResponse(taskId=str(task.id), status="queued", modelId=task.model_id)
 
 

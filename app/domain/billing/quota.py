@@ -15,6 +15,57 @@ from app.common.errors import AppError
 from app.config import get_settings
 from app.models import Task, UsageLog, User, UserQuota
 
+# 新用户初始配额：覆盖截图中的全部真实能力
+DEFAULT_QUOTAS: dict[str, int] = {
+    "text.chat": 1000,
+    "text.prompt": 500,
+    "text.rewrite": 500,
+    "text.summary": 500,
+    "code.helper": 500,
+    "code.bugfix": 500,
+    "code.sql": 500,
+    "image.text2img": 100,
+    "image.img2img": 80,
+    "image.outpaint": 80,
+    "image.matte": 80,
+    "video.text2video": 20,
+    "video.img2video": 20,
+    "video.subtitle": 50,
+    "audio.tts": 100,
+    "document.pdf_qa": 100,
+}
+
+
+def ensure_user_quotas(db: Session, user_id: int) -> None:
+    """为历史用户补齐新增能力的配额行（只补缺失项，不覆盖已有余额）。"""
+    rows = db.execute(select(UserQuota).where(UserQuota.user_id == user_id)).scalars().all()
+    existing = {r.capability for r in rows}
+    changed = False
+    for cap, amount in DEFAULT_QUOTAS.items():
+        if cap not in existing:
+            db.add(UserQuota(user_id=user_id, capability=cap, remaining=amount))
+            changed = True
+    if changed:
+        db.commit()
+
+
+def grant_quota(db: Session, user_id: int, total: int) -> None:
+    """额度包发放：按能力均分，保证每项能力都有可用额度。"""
+    caps = list(DEFAULT_QUOTAS)
+    if not caps or total <= 0:
+        return
+    ensure_user_quotas(db, user_id)
+    base, rem = divmod(total, len(caps))
+    for index, cap in enumerate(caps):
+        q = db.execute(
+            select(UserQuota).where(
+                UserQuota.user_id == user_id, UserQuota.capability == cap
+            )
+        ).scalar_one_or_none()
+        if q:
+            q.remaining += base + (1 if index < rem else 0)
+    db.flush()
+
 
 def _ensure_quota(db: Session, user_id: int, capability: str) -> UserQuota:
     q = db.execute(
@@ -37,6 +88,7 @@ def _ensure_quota(db: Session, user_id: int, capability: str) -> UserQuota:
 
 def get_quotas(db: Session, user_id: int) -> tuple[str, list[dict]]:
     user = db.get(User, user_id)
+    ensure_user_quotas(db, user_id)
     rows = db.execute(select(UserQuota).where(UserQuota.user_id == user_id)).scalars().all()
     return (user.tier if user else "free", [
         {
@@ -62,6 +114,10 @@ def check_and_reserve(
             UserQuota.capability == capability,
         )
     ).scalar_one_or_none()
+    if q is None and capability in DEFAULT_QUOTAS:
+        q = UserQuota(user_id=user_id, capability=capability, remaining=DEFAULT_QUOTAS[capability])
+        db.add(q)
+        db.flush()
     charge = max(1, base_units) * max(1, quota_weight)
     if q is None or q.remaining < charge:
         raise AppError("QUOTA_EXCEEDED")

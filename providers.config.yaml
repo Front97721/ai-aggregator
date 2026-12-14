@@ -154,6 +154,144 @@ models:
       price_multiplier: 0.35
       description: "中文文字渲染与海报排版更强"
 
+  # ---- 文本工具（提示词优化 / 文案改写 / 总结摘要 / 代码助手 / Bug 诊断 / SQL 生成）----
+  # 均复用硅基流动对话模型，真实调用；系统提示词在 domain/capabilities/registry.py
+  text.prompt: &text_tools
+    - id: deepseek-ai/DeepSeek-V3
+      display_name: "均衡"
+      vendor: "硅基流动 · DeepSeek"
+      cost_tier: low
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-deepseek-v3
+      default: true
+      status: active
+      price_multiplier: 0.50
+      description: "效果与速度均衡，通用首选"
+    - id: Qwen/Qwen3-8B
+      display_name: "快速"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-qwen3-8b
+      status: active
+      price_multiplier: 0.15
+      description: "轻量快速，适合短任务"
+    - id: deepseek-ai/DeepSeek-R1
+      display_name: "极致"
+      vendor: "硅基流动 · DeepSeek"
+      cost_tier: medium
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-deepseek-r1
+      status: active
+      price_multiplier: 1.00
+      description: "深度推理，适合复杂任务"
+  text.rewrite: *text_tools
+  text.summary: *text_tools
+  code.helper: *text_tools
+  code.bugfix: *text_tools
+  code.sql: *text_tools
+  document.pdf_qa:
+    - id: deepseek-ai/DeepSeek-V3
+      display_name: "均衡"
+      vendor: "硅基流动 · DeepSeek"
+      cost_tier: low
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-deepseek-v3
+      default: true
+      status: active
+      price_multiplier: 0.50
+      description: "结合文档片段回答问题"
+    - id: Qwen/Qwen3-8B
+      display_name: "快速"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-qwen3-8b
+      status: active
+      price_multiplier: 0.15
+      description: "轻量快速问答"
+
+  # ---- 图像编辑（图生图 / 扩图 / 抠图）：Qwen-Image-Edit 系列 ----
+  image.img2img: &image_edit
+    - id: Qwen/Qwen-Image-Edit-2509
+      display_name: "均衡"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: medium
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-image-edit-2509
+      default: true
+      status: active
+      price_multiplier: 0.60
+      description: "多图参考编辑，指令理解更准"
+    - id: Qwen/Qwen-Image-Edit
+      display_name: "快速"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-image-edit
+      status: active
+      price_multiplier: 0.40
+      description: "单图编辑，出图更快"
+  image.outpaint: *image_edit
+  image.matte: *image_edit
+
+  # ---- 视频生成 / 字幕 / 配音 ----
+  video.text2video:
+    - id: MiniMaxAI/MiniMax-H3
+      display_name: "MiniMax-H3"
+      vendor: "硅基流动 · MiniMax"
+      cost_tier: high
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-video
+      default: true
+      status: active
+      price_multiplier: 5.00
+      description: "文生视频，支持首帧生视频"
+  video.img2video:
+    - id: MiniMaxAI/MiniMax-H3
+      display_name: "MiniMax-H3"
+      vendor: "硅基流动 · MiniMax"
+      cost_tier: high
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-video
+      default: true
+      status: active
+      price_multiplier: 5.00
+      description: "首帧图生视频"
+  video.subtitle:
+    - id: FunAudioLLM/SenseVoiceSmall
+      display_name: "SenseVoice"
+      vendor: "硅基流动 · FunAudioLLM"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-asr
+      default: true
+      status: active
+      price_multiplier: 0.10
+      description: "多语种语音识别，自动生成字幕"
+  audio.tts:
+    - id: FunAudioLLM/CosyVoice2-0.5B
+      display_name: "CosyVoice2"
+      vendor: "硅基流动 · FunAudioLLM"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-tts
+      default: true
+      status: active
+      price_multiplier: 0.20
+      description: "自然中文配音，支持多音色"
+
 routing:
   text.chat:
     fallback: [deepseek-ai/DeepSeek-V3.1-Terminus, Qwen/Qwen3-8B]
@@ -262,6 +400,43 @@ providers:
     capability: image.text2img
     cost_per_unit: 0.0035
     timeout_ms: 90000
+    retries: 1
+
+  # ---- 图像编辑 / 视频 / 语音（真实硅基流动接口）----
+  provider-sf-image-edit-2509:
+    type: siliconflow-image-edit
+    model: Qwen/Qwen-Image-Edit-2509
+    capability: image.img2img
+    cost_per_unit: 0.04
+    timeout_ms: 180000
+    retries: 1
+  provider-sf-image-edit:
+    type: siliconflow-image-edit
+    model: Qwen/Qwen-Image-Edit
+    capability: image.img2img
+    cost_per_unit: 0.04
+    timeout_ms: 180000
+    retries: 1
+  provider-sf-video:
+    type: siliconflow-video
+    model: MiniMaxAI/MiniMax-H3
+    capability: video.text2video
+    cost_per_unit: 0.5
+    timeout_ms: 600000
+    retries: 0
+  provider-sf-asr:
+    type: siliconflow-asr
+    model: FunAudioLLM/SenseVoiceSmall
+    capability: video.subtitle
+    cost_per_unit: 0.001
+    timeout_ms: 180000
+    retries: 1
+  provider-sf-tts:
+    type: siliconflow-tts
+    model: FunAudioLLM/CosyVoice2-0.5B
+    capability: audio.tts
+    cost_per_unit: 0.001
+    timeout_ms: 120000
     retries: 1
 
   # ---- 其余能力未接入真实供应商：前端不开放，也不登记任何 Provider ----
