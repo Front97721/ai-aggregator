@@ -18,13 +18,14 @@ from app.providers.siliconflow_catalog import is_valid_model_id
 from app.providers.text.siliconflow_text import SiliconFlowChatProvider
 from app.providers.image.siliconflow_image import SiliconFlowImageProvider
 from app.providers.image.siliconflow_image_edit import SiliconFlowImageEditProvider
+from app.providers.image.siliconflow_vlm import SiliconFlowVLMProvider
 from app.providers.audio.siliconflow_tts import SiliconFlowTTSProvider
 from app.providers.audio.siliconflow_asr import SiliconFlowASRProvider
 from app.providers.video.siliconflow_video import SiliconFlowVideoProvider
 
 # 已接入真实供应商的类型
 _REAL_TYPES = (
-    "siliconflow", "siliconflow-image", "siliconflow-image-edit",
+    "siliconflow", "siliconflow-image", "siliconflow-image-edit", "siliconflow-vlm",
     "siliconflow-tts", "siliconflow-asr", "siliconflow-video",
 )
 
@@ -32,6 +33,7 @@ _PROVIDER_CLASSES = {
     "siliconflow": SiliconFlowChatProvider,
     "siliconflow-image": SiliconFlowImageProvider,
     "siliconflow-image-edit": SiliconFlowImageEditProvider,
+    "siliconflow-vlm": SiliconFlowVLMProvider,
     "siliconflow-tts": SiliconFlowTTSProvider,
     "siliconflow-asr": SiliconFlowASRProvider,
     "siliconflow-video": SiliconFlowVideoProvider,

@@ -139,6 +139,11 @@
 
     <!-- 3. 结果 -->
     <view v-else class="section">
+      <!-- 保留本次上传的图片，方便核对，也不会让用户以为图片丢了 -->
+      <view v-if="filePreview && fileKind === 'image'" class="result-source" @tap="previewSource">
+        <image :src="filePreview" class="result-source-img" mode="aspectFill" />
+        <text class="result-source-tag">本次上传的图片 · 点击查看</text>
+      </view>
       <view v-if="resultText" class="result-md">
         <rich-text :nodes="resultHtml" />
       </view>
@@ -184,6 +189,7 @@
         <view v-if="resultText" class="result-btn" @tap="favoritePrompt"><Icon name="star" :size="15" /><text>收藏提示词</text></view>
       </view>
       <view class="model-tag">本次使用：{{ usedModelName }}</view>
+      <button v-if="fileKind === 'image'" class="secondary" @tap="continueShoot">继续拍下一张</button>
       <button class="primary" @tap="reset">再次生成</button>
     </view>
   </view>
@@ -245,18 +251,19 @@ const voices = [
 
 const capName = computed(() => CAPABILITIES.find((c) => c.id === capability.value)?.name || '创作')
 const fileKind = computed<'image' | 'audio' | 'pdf' | ''>(() => {
-  if (['image.img2img', 'image.outpaint', 'image.matte', 'video.img2video'].includes(capability.value)) return 'image'
+  if (['image.img2img', 'image.outpaint', 'image.matte', 'image.skewer', 'video.img2video'].includes(capability.value)) return 'image'
   if (capability.value === 'video.subtitle') return 'audio'
   if (capability.value === 'document.pdf_qa') return 'pdf'
   return ''
 })
-const needsPrompt = computed(() => !['video.subtitle', 'document.pdf_qa'].includes(capability.value))
+const needsPrompt = computed(() => !['video.subtitle', 'document.pdf_qa', 'image.skewer'].includes(capability.value))
 const promptPlaceholder = computed(() => {
   const map: Record<string, string> = {
     'image.text2img': '描述你想生成的画面，例如：赛博朋克风格的城市夜景，霓虹灯反射在雨后的街道上',
     'image.img2img': '描述希望如何改造这张图，例如：把背景换成海边日落，保持人物不变',
     'image.outpaint': '描述需要扩展出的画面内容，例如：向四周延展为宽阔的雪山全景',
     'image.matte': '可选：描述要保留的主体，例如：保留人物，背景纯白',
+    'image.skewer': '可选：补充说明要数什么，例如只数红色手柄的签子',
     'video.text2video': '描述视频画面与动作，例如：一只猫在草地上奔跑，阳光明媚，镜头缓慢推进',
     'video.img2video': '描述画面如何动起来，例如：人物缓缓转头微笑，镜头缓慢推进',
     'audio.tts': '输入要配音的文字，支持长段落',
@@ -272,6 +279,7 @@ const promptPlaceholder = computed(() => {
   return map[capability.value] || '请输入内容…'
 })
 const uploadHint = computed(() => {
+  if (capability.value === 'image.skewer') return '点击拍照或上传需要计数的物品照片（JPG / PNG）'
   if (fileKind.value === 'image') return '点击上传参考图片（JPG / PNG）'
   if (fileKind.value === 'audio') return '点击上传音频文件（MP3 / WAV / M4A）'
   return '点击上传 PDF 文档'
@@ -444,6 +452,28 @@ function reset() {
   activeImage.value = 0
 }
 
+function previewSource() {
+  if (filePreview.value) uni.previewImage({ urls: [filePreview.value], current: filePreview.value })
+}
+
+// 结果页直接拍下一张：选完图立刻自动提交，省去「再次生成 + 开始生成」两次点击
+function continueShoot() {
+  uni.chooseImage({
+    count: 1,
+    success: async (res) => {
+      step.value = 'submit'
+      resultText.value = ''
+      resultFiles.value = []
+      activeImage.value = 0
+      // 先清空上一张，避免新图上传失败时误用旧图的 fileKey
+      fileKey.value = ''
+      filePreview.value = ''
+      await uploadPicked(res.tempFilePaths[0], '')
+      if (fileKey.value) submit()
+    }
+  })
+}
+
 function previewAt(index: number) {
   uni.previewImage({ urls: resultImages.value, current: resultImages.value[index] })
 }
@@ -582,6 +612,19 @@ async function favoritePrompt() {
 .primary.disabled, .primary[disabled] {
   opacity: .55; background: linear-gradient(95deg, #2a8f7a, #2a8f8a); color: rgba(5, 35, 27, .75);
 }
+.secondary {
+  margin-top: 10px; height: 44px; line-height: 44px; border-radius: 999px;
+  background: rgba(47, 224, 168, .12); color: #2fe0a8; font-weight: 600;
+  border: 1px solid rgba(47, 224, 168, .38);
+}
+.result-source {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
+}
+.result-source-img {
+  width: 100%; height: 150px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+.result-source-tag { font-size: 11px; color: #8b97ab; text-align: center; }
 .result-btn.disabled { opacity: .5; }
 .hint { font-size: 12px; color: #8b97ab; margin-top: 10px; display: block; text-align: center; }
 .progress-ring {

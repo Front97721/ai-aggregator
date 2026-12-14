@@ -244,6 +244,30 @@ models:
   image.outpaint: *image_edit
   image.matte: *image_edit
 
+  # ---- 视觉理解（拍照识别计数）：Qwen3-VL 系列，读图输出文本 ----
+  image.skewer:
+    - id: Qwen/Qwen3-VL-8B-Instruct
+      display_name: "快速"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: low
+      speed_tier: fast
+      min_tier: free
+      provider: provider-sf-vlm-8b
+      default: true
+      status: active
+      price_multiplier: 0.20
+      description: "拍照识别计数，出结果快"
+    - id: Qwen/Qwen3-VL-32B-Instruct
+      display_name: "精准"
+      vendor: "硅基流动 · Qwen"
+      cost_tier: medium
+      speed_tier: normal
+      min_tier: free
+      provider: provider-sf-vlm-32b
+      status: active
+      price_multiplier: 0.50
+      description: "识别更准，适合物品密集/重叠场景"
+
   # ---- 视频生成 / 字幕 / 配音 ----
   video.text2video:
     - id: MiniMaxAI/MiniMax-H3
@@ -418,6 +442,20 @@ providers:
     capability: image.img2img
     cost_per_unit: 0.04
     timeout_ms: 180000
+    retries: 1
+  provider-sf-vlm-8b:
+    type: siliconflow-vlm
+    model: Qwen/Qwen3-VL-8B-Instruct
+    capability: image.skewer
+    cost_per_unit: 0.0003
+    timeout_ms: 60000
+    retries: 1
+  provider-sf-vlm-32b:
+    type: siliconflow-vlm
+    model: Qwen/Qwen3-VL-32B-Instruct
+    capability: image.skewer
+    cost_per_unit: 0.0008
+    timeout_ms: 90000
     retries: 1
   provider-sf-video:
     type: siliconflow-video

@@ -60,7 +60,8 @@ export const CAPABILITIES: CapabilityItem[] = [
   { id: 'text.copywriting', name: '文案创作', desc: '一键生成营销文案', icon: 'edit', group: 'text', theme: 'blue', enabled: true },
   { id: 'digital.human', name: '生成数字人', desc: '形象与声音合成视频', icon: 'videoplay', group: 'video', theme: 'indigo', enabled: true },
   // 生活服务
-  { id: 'text.travel', name: '旅游推荐', desc: '定制行程与玩法建议', icon: 'compass', group: 'life', theme: 'teal', enabled: true }
+  { id: 'text.travel', name: '旅游推荐', desc: '定制行程与玩法建议', icon: 'compass', group: 'life', theme: 'teal', enabled: true },
+  { id: 'image.skewer', name: '识别计数', desc: '拍照识别物品数量', icon: 'skewer', group: 'life', theme: 'teal', enabled: true }
 ]
 
 /** 创作页 2×2 主能力卡片 */
@@ -78,7 +79,7 @@ export const FEATURED_PAGES: CapabilityItem[][] = [
 export const COMMON_TOOLS: CapabilityItem[] = [
   CAPABILITIES[9], CAPABILITIES[8], CAPABILITIES[2], CAPABILITIES[3], CAPABILITIES[7],
   CAPABILITIES[6], CAPABILITIES[10], CAPABILITIES[11], CAPABILITIES[12], CAPABILITIES[13],
-  CAPABILITIES[20]
+  CAPABILITIES[20], CAPABILITIES[21]
 ]
 
 export function byGroup(group: GroupKey): CapabilityItem[] {

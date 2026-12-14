@@ -28,6 +28,7 @@ DEFAULT_QUOTAS: dict[str, int] = {
     "image.img2img": 80,
     "image.outpaint": 80,
     "image.matte": 80,
+    "image.skewer": 200,
     "video.text2video": 20,
     "video.img2video": 20,
     "video.subtitle": 50,

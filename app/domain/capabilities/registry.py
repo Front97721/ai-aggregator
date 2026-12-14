@@ -22,6 +22,7 @@ SUPPORTED_CAPABILITIES: dict[str, str] = {
     "image.img2img": "图生图",
     "image.outpaint": "扩图",
     "image.matte": "抠图",
+    "image.skewer": "识别计数",
     "video.text2video": "文生视频",
     "video.img2video": "图生视频",
     "video.subtitle": "自动字幕",
@@ -65,6 +66,16 @@ _SYSTEM_PROMPTS: dict[str, str] = {
     ),
     "document.pdf_qa": (
         "你是文档问答助手。只能依据给出的文档片段回答，片段中没有的信息要明确说明「文档中未提及」。"
+    ),
+    "image.skewer": (
+        "你是图像识别计数助手。用户会上传一张照片，请识别画面中需要计数的主要物品"
+        "（例如烧烤签子、竹签、串串、水果、硬币、瓶盖等一切可逐个清点的物件），并数清楚总数量。"
+        "输出要求（使用中文）：\n"
+        "1. 第一行用 Markdown 二级标题给出数量，格式严格为：## 共 N 个（N 替换为你数出的整数），"
+        "并在标题后用小括号注明你识别的物品名称，例如：## 共 24 个（烧烤签子）。\n"
+        "2. 下面用 2-3 句话说明你识别到的物品是什么、计数依据；若画面中存在物品重叠、交叉、遮挡"
+        "或超出画面边缘，请说明可能存在的误差，并给出你认为最可信的数量。\n"
+        "只输出图片中实际可见的内容，不要臆测画面外的物品。"
     ),
 }
 
@@ -120,6 +131,22 @@ def to_provider_input(capability: str, input_data: dict) -> ProviderInput:
         if not text.strip():
             raise AppError("INVALID_PARAMS", "配音文本不能为空")
         return ProviderInput(prompt=text.strip(), params=params, files=files)
+
+    # 视觉理解类能力：必须上传图片，提示词可选（不填时给默认计数指令）
+    if capability == "image.skewer":
+        if input_data.get("fileKey"):
+            files.append(input_data["fileKey"])
+        if not files:
+            raise AppError("INVALID_PARAMS", "请先上传需要识别的照片")
+        user_text = (prompt or "").strip() or "请识别图片中需要计数的主要物品并数清楚数量"
+        return ProviderInput(
+            prompt=user_text,
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPTS[capability]},
+                {"role": "user", "content": user_text},
+            ],
+            files=files, params=params,
+        )
 
     if capability in _TEXT_CAPABILITIES and capability != "text.chat":
         style = params.get("style")
