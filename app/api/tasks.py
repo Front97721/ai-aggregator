@@ -9,6 +9,7 @@ import asyncio
 import threading
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.deps import CurrentUser, get_current_user
@@ -63,9 +64,33 @@ async def create_task(
     # 模型选择（用户指定 / 默认路由双轨）
     selection = await resolve_selection(req.capability, user.tier, req.modelId)
 
-    # 并发与配额校验、预扣
+    # 并发与配额校验、预扣（文生图一次可生成多张，按张数扣减额度）
     check_concurrency(db, user.id)
-    charge = check_and_reserve(db, user.id, req.capability, selection.quota_weight)
+    input_payload = req.input.model_dump(by_alias=True)
+    # 幂等保护：3 秒内相同请求视为重复点击，直接返回已创建任务，避免重复扣额度
+    from datetime import datetime, timedelta
+
+    duplicate = db.execute(
+        select(Task).where(
+            Task.user_id == user.id,
+            Task.capability == req.capability,
+            Task.created_at >= datetime.now() - timedelta(seconds=3),
+        ).order_by(Task.id.desc())
+    ).scalars().first()
+    if duplicate and duplicate.input == input_payload and duplicate.status in ("queued", "running"):
+        return CreateTaskResponse(
+            taskId=str(duplicate.id),
+            status=duplicate.status,
+            modelId=duplicate.model_id,
+            quotaCharged=duplicate.quota_charged,
+        )
+    unit_count = 1
+    if req.capability == "image.text2img":
+        try:
+            unit_count = max(1, min(4, int(req.input.params.get("count") or 1)))
+        except (TypeError, ValueError):
+            unit_count = 1
+    charge = check_and_reserve(db, user.id, req.capability, selection.quota_weight, base_units=unit_count)
 
     task = Task(
         user_id=user.id,

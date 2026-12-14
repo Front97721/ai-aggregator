@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -110,23 +111,49 @@ class SiliconFlowImageProvider(Provider):
     async def execute(self, inp: ProviderInput) -> ProviderOutput:
         started = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
-                resp = await client.post(
-                    f"{self._base_url}/images/generations",
-                    headers=self._headers(),
-                    json=self._payload(inp),
-                )
-        except httpx.RequestError as exc:
-            raise ProviderError(f"模型服务连接失败：{self._safe(str(exc))}") from exc
-        if resp.status_code != 200:
-            code = "PROVIDER_AUTH_FAILED" if resp.status_code in (401, 403) else "PROVIDER_UNAVAILABLE"
-            raise ProviderError(f"模型服务返回 {resp.status_code}：{self._safe(resp.text)}", code)
+            count = max(1, min(4, int(inp.params.get("count") or 1)))
+        except (TypeError, ValueError):
+            count = 1
         try:
-            files = self._extract_files(resp.json())
-        except (ValueError, TypeError) as exc:
-            raise ProviderError("模型服务响应格式异常") from exc
+            base_payload = self._payload(inp)
+        except ProviderError:
+            raise
+        # count 是业务扩展字段，不传给上游；上游按张计费，这里并发发起多次真实请求
+        base_payload.pop("batch_size", None)
+
+        async def generate_one(index: int) -> list[str]:
+            payload = dict(base_payload)
+            if "seed" in payload and payload["seed"] is not None:
+                payload["seed"] = int(payload["seed"]) + index
+            try:
+                async with httpx.AsyncClient(timeout=self._timeout) as client:
+                    resp = await client.post(
+                        f"{self._base_url}/images/generations",
+                        headers=self._headers(),
+                        json=payload,
+                    )
+            except httpx.RequestError as exc:
+                raise ProviderError(f"模型服务连接失败：{self._safe(str(exc))}") from exc
+            if resp.status_code != 200:
+                code = "PROVIDER_AUTH_FAILED" if resp.status_code in (401, 403) else "PROVIDER_UNAVAILABLE"
+                raise ProviderError(f"模型服务返回 {resp.status_code}：{self._safe(resp.text)}", code)
+            try:
+                return self._extract_files(resp.json())
+            except (ValueError, TypeError) as exc:
+                raise ProviderError("模型服务响应格式异常") from exc
+
+        results = await asyncio.gather(
+            *(generate_one(i) for i in range(count)), return_exceptions=True
+        )
+        files: list[str] = []
+        errors: list[Exception] = []
+        for item in results:
+            if isinstance(item, Exception):
+                errors.append(item)
+            else:
+                files.extend(item)
         if not files:
-            raise ProviderError("模型服务未返回图片")
+            raise errors[0] if errors else ProviderError("模型服务未返回图片")
         # 上游 URL 为带有效期的临时链接，落盘后返回稳定的持久地址
         from app.providers.storage import persist_generated
 
