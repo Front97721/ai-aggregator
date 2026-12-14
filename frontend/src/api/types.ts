@@ -153,6 +153,8 @@ export interface DigitalAvatar {
   id: number
   name: string
   imageUrl: string
+  videoUrl: string
+  durationSeconds: number
   createdAt: string | null
 }
 

@@ -308,6 +308,8 @@ class DigitalAvatarView(BaseModel):
     id: int
     name: str
     imageUrl: str
+    videoUrl: str = ""
+    durationSeconds: int = 0
     createdAt: datetime | None = None
 
 

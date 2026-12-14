@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
+import tempfile
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -11,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps import CurrentUser, get_current_user
 from app.common.errors import AppError
+from app.config import get_settings
 from app.database import get_db
 from app.domain.billing.quota import check_and_reserve
 from app.models import Asset, DigitalAvatar, DigitalHumanJob, DigitalVoice, UserQuota
@@ -18,7 +22,7 @@ from app.providers.audio.siliconflow_voice import clone_voice
 from app.providers.base import ProviderError, ProviderInput
 from app.providers.registry import get_provider
 from app.providers.storage import (
-    file_key_bytes, local_file_path, new_generated_path, public_url,
+    file_key_bytes, file_url, local_file_path, new_generated_path, public_url,
     url_to_local_path,
 )
 from app.schemas import (
@@ -32,11 +36,23 @@ AVATAR_CAP = "image.avatar_clone"
 VOICE_CAP = "audio.voice_clone"
 HUMAN_CAP = "video.digital_human"
 
+# 视频拍摄规范：与前端「视频拍摄要求」面板、上传限制保持一致
+_VIDEO_EXTS = (".mp4", ".mov")
+_VIDEO_MIN_SECONDS = 30
+_VIDEO_MAX_SECONDS = 6 * 60
+_VIDEO_MIN_SHORT_EDGE = 360      # 分辨率不低于 360p
+_VIDEO_MAX_LONG_EDGE = 3840      # 分辨率不高于 4K
+_FACE_MIN_WIDTH_RATIO = 0.25     # 人脸宽度至少占画面宽度 1/4
+
 _AVATAR_PROMPT = (
-    "将照片中的人物转换为专业数字人形象照：保持人物五官与身份特征不变，"
+    "将视频截图中的人物转换为专业数字人形象照：保持人物五官与身份特征不变，"
     "正面半身构图，身体居中，干净的浅色纯色背景，均匀柔和的光线，高清写实，"
     "适合作为数字人视频的形象素材，不要出现文字与水印。"
 )
+
+_DURATION_RE = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
+_VIDEO_STREAM_RE = re.compile(r"Stream #\d+:\d+.*?: Video: (.+)")
+_SIZE_RE = re.compile(r"(\d{2,5})x(\d{2,5})")
 
 _PRESET_VOICES = [
     {"name": "男声·沉稳", "uri": "FunAudioLLM/CosyVoice2-0.5B:alex"},
@@ -58,14 +74,125 @@ def _refund(db: Session, user_id: int, capability: str, amount: int) -> None:
 
 
 def _avatar_view(a: DigitalAvatar) -> DigitalAvatarView:
-    return DigitalAvatarView(id=a.id, name=a.name, imageUrl=a.image_url, createdAt=a.created_at)
+    return DigitalAvatarView(
+        id=a.id, name=a.name, imageUrl=a.image_url,
+        videoUrl=a.video_url or "", durationSeconds=a.duration_seconds or 0,
+        createdAt=a.created_at,
+    )
 
 
 def _voice_view(v: DigitalVoice) -> DigitalVoiceView:
     return DigitalVoiceView(id=v.id, name=v.name, voiceUri=v.voice_uri, createdAt=v.created_at)
 
 
-# ---------- 形象克隆 ----------
+# ---------- 形象克隆（输入：正面拍摄视频） ----------
+def _ffmpeg_exe() -> str:
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError as exc:
+        raise ProviderError("缺少视频处理组件 ffmpeg", "PROVIDER_NOT_CONFIGURED") from exc
+
+
+def _probe_video(path: Path) -> tuple[float, int, int]:
+    """读取视频时长与分辨率：ffmpeg 以 -i 单输入运行时会打印 metadata 到 stderr。"""
+    proc = subprocess.run(
+        [_ffmpeg_exe(), "-hide_banner", "-i", str(path)],
+        capture_output=True, timeout=120,
+    )
+    text = (proc.stderr or b"").decode("utf-8", errors="ignore")
+    duration_match = _DURATION_RE.search(text)
+    stream_match = _VIDEO_STREAM_RE.search(text)
+    size_match = _SIZE_RE.search(stream_match.group(1)) if stream_match else None
+    if not duration_match or not size_match:
+        raise AppError("INVALID_PARAMS", "无法读取视频信息，请换一段 MP4/MOV 重试")
+    hours, minutes, seconds = duration_match.groups()
+    duration = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    return duration, int(size_match.group(1)), int(size_match.group(2))
+
+
+def _validate_video(path: Path, file_key: str) -> tuple[float, int, int]:
+    """按拍摄规范校验：格式、大小、时长、分辨率。"""
+    if Path(file_key).suffix.lower() not in _VIDEO_EXTS:
+        raise AppError("INVALID_PARAMS", "视频格式需为 MP4 或 MOV")
+    if not path.exists():
+        raise AppError("INVALID_PARAMS", "视频文件不存在，请重新上传")
+    if path.stat().st_size > get_settings().video_upload_max_bytes:
+        raise AppError("FILE_TOO_LARGE", "视频大小不能超过 300M")
+    duration, width, height = _probe_video(path)
+    if not (_VIDEO_MIN_SECONDS <= duration <= _VIDEO_MAX_SECONDS):
+        raise AppError("INVALID_PARAMS", "视频时长需在 30 秒至 6 分钟之间")
+    short_edge, long_edge = min(width, height), max(width, height)
+    if short_edge < _VIDEO_MIN_SHORT_EDGE or long_edge > _VIDEO_MAX_LONG_EDGE:
+        raise AppError("INVALID_PARAMS", "视频分辨率需介于 360p 与 4K 之间")
+    return duration, width, height
+
+
+def _extract_frame(video: Path, at: float, out: Path) -> bool:
+    proc = subprocess.run(
+        [_ffmpeg_exe(), "-hide_banner", "-y", "-ss", f"{at:.2f}", "-i", str(video),
+         "-frames:v", "1", "-q:v", "2", str(out)],
+        capture_output=True, timeout=180,
+    )
+    return proc.returncode == 0 and out.exists() and out.stat().st_size > 0
+
+
+def _detect_faces(frame: Path) -> list[tuple[int, int, int, int]]:
+    """本地人脸检测（OpenCV Haar），返回 (x, y, w, h) 列表。"""
+    import cv2
+
+    image = cv2.imread(str(frame))
+    if image is None:
+        return []
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    height, width = gray.shape[:2]
+    cascade = cv2.CascadeClassifier(
+        str(Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml")
+    )
+    if cascade.empty():
+        raise ProviderError("人脸检测组件加载失败", "PROVIDER_NOT_CONFIGURED")
+    faces = cascade.detectMultiScale(
+        gray, scaleFactor=1.1, minNeighbors=6,
+        minSize=(max(24, width // 16), max(24, height // 16)),
+    )
+    return [(int(x), int(y), int(w), int(h)) for x, y, w, h in faces]
+
+
+def _pick_reference_frame(video: Path, duration: float, user_id: int) -> tuple[str, float]:
+    """抽 3 帧校验「单人正面 + 人脸占比」，把最适合的帧存为形象照参考图。"""
+    import cv2
+
+    with tempfile.TemporaryDirectory(prefix="avatar-") as tmp:
+        best: tuple[Path, tuple[int, int, int, int]] | None = None
+        for index, mark in enumerate((duration * 0.15, duration * 0.5, duration * 0.85)):
+            frame = Path(tmp) / f"frame-{index}.png"
+            if not _extract_frame(video, mark, frame):
+                continue
+            faces = _detect_faces(frame)
+            if len(faces) > 1:
+                raise AppError("INVALID_PARAMS", "视频需为单人正面出镜，请勿出现多人画面")
+            if not faces:
+                continue
+            if best is None or faces[0][2] > best[1][2]:
+                best = (frame, faces[0])
+        if best is None:
+            raise AppError("INVALID_PARAMS", "未识别到正面人脸，请正对镜头、脸部无遮挡后重拍")
+
+        frame, face = best
+        image = cv2.imread(str(frame))
+        frame_width = image.shape[1] if image is not None else 0
+        ratio = face[2] / frame_width if frame_width else 0.0
+        if ratio < _FACE_MIN_WIDTH_RATIO:
+            raise AppError("INVALID_PARAMS", "人脸宽度需不小于画面宽度的 1/4，请靠近镜头重拍")
+
+        key = f"{user_id}/{uuid.uuid4().hex}.png"
+        dest = get_settings().upload_dir / key
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(frame.read_bytes())
+        return key, ratio
+
+
 @router.get("/avatars", response_model=list[DigitalAvatarView], summary="我的数字形象")
 def list_avatars(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.execute(
@@ -75,22 +202,40 @@ def list_avatars(user: CurrentUser = Depends(get_current_user), db: Session = De
     return [_avatar_view(a) for a in rows]
 
 
-@router.post("/avatars", response_model=DigitalAvatarView, summary="上传照片克隆数字形象")
+@router.post("/avatars", response_model=DigitalAvatarView, summary="上传拍摄视频克隆数字形象")
 async def create_avatar(
     req: CreateAvatarRequest,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    try:
+        video_path = local_file_path(req.fileKey)
+    except ValueError as exc:
+        raise AppError("INVALID_PARAMS", "视频文件路径不合法") from exc
+    # 先做硬性规范校验（格式/大小/时长/分辨率），不通过不扣配额
+    duration, _, _ = await asyncio.to_thread(_validate_video, video_path, req.fileKey)
+
     charge = check_and_reserve(db, user.id, AVATAR_CAP, 1)
     db.commit()
     try:
+        frame_key, _ = await asyncio.to_thread(
+            _pick_reference_frame, video_path, duration, user.id
+        )
         provider = get_provider("provider-sf-image-edit-2509", AVATAR_CAP)
-        out = await provider.execute(ProviderInput(prompt=_AVATAR_PROMPT, files=[req.fileKey]))
+        out = await provider.execute(ProviderInput(prompt=_AVATAR_PROMPT, files=[frame_key]))
         if not out.files:
             raise ProviderError("形象克隆未返回图片")
-        row = DigitalAvatar(user_id=user.id, name=req.name.strip()[:64], image_url=out.files[0])
+        video_url = file_url(req.fileKey)
+        row = DigitalAvatar(
+            user_id=user.id, name=req.name.strip()[:64], image_url=out.files[0],
+            video_url=video_url, duration_seconds=int(round(duration)),
+        )
         db.add(row)
         db.flush()
+        db.add(Asset(
+            user_id=user.id, capability=AVATAR_CAP, type="video",
+            title=f"形象拍摄视频·{row.name}", url=video_url, source="upload",
+        ))
         db.add(Asset(
             user_id=user.id, capability=AVATAR_CAP, type="image",
             title=f"形象克隆·{row.name}", url=row.image_url, source="generated",
@@ -149,12 +294,7 @@ async def create_voice(
 # ---------- 数字人视频 ----------
 def _compose_video(image_path, audio_path, out_path) -> None:
     """用静态形象 + 配音合成 MP4（H.264/AAC，音轨决定时长）。"""
-    try:
-        import imageio_ffmpeg
-
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-    except ImportError as exc:
-        raise ProviderError("缺少视频合成组件 ffmpeg", "PROVIDER_NOT_CONFIGURED") from exc
+    ffmpeg = _ffmpeg_exe()
     cmd = [
         ffmpeg, "-y",
         "-loop", "1", "-i", str(image_path),

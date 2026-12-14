@@ -30,6 +30,16 @@ def public_url(relative_key: str) -> str:
     return f"{base}/static/{relative_key}"
 
 
+def file_url(file_key: str) -> str:
+    """上传文件（Original fileKey）对应的可访问地址：OSS 单桶直链或本地 /static。"""
+    settings = get_settings()
+    if settings.oss_bucket and settings.oss_access_key_id:
+        if settings.oss_cdn_domain:
+            return f"https://{settings.oss_cdn_domain}/{file_key}"
+        return f"https://{settings.oss_bucket}.{settings.oss_endpoint}/{file_key}"
+    return public_url(file_key)
+
+
 def _write(content: bytes, suffix: str = ".png") -> str:
     settings = get_settings()
     key = f"{_SUBDIR}/{uuid.uuid4().hex}{suffix}"

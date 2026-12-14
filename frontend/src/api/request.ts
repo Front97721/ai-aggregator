@@ -89,7 +89,8 @@ export function request<T>(options: RequestOptions): Promise<T> {
           redirectToLogin()
           reject(new ApiError('AUTH_REQUIRED'))
         } else if (body && body.code) {
-          reject(new ApiError(body.code, ERROR_MESSAGES[body.code] || body.message))
+          // 后端对校验类错误会给出更具体的中文提示（如视频时长/人脸占比），优先展示
+          reject(new ApiError(body.code, body.message || ERROR_MESSAGES[body.code]))
         } else {
           reject(new ApiError('INTERNAL_ERROR'))
         }

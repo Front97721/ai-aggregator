@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     oss_endpoint: str = "oss-cn-hangzhou.aliyuncs.com"
     oss_cdn_domain: str = ""
     oss_upload_max_bytes: int = Field(default=52_428_800, gt=0)  # 50MB
+    # 视频类上传（形象克隆拍摄视频）：MP4/MOV 最大 300MB
+    video_upload_max_bytes: int = Field(default=314_572_800, gt=0)
 
     # 对外可访问的服务基址：用于把生成文件 / 上传文件拼成前端可直接加载的绝对 URL。
     # 本地为 http://localhost:8000；生产改为阿里云 SLB / OSS CDN 域名。

@@ -25,6 +25,10 @@ bcrypt>=4.0.0
 PyYAML>=6.0.1
 httpx>=0.27.0
 numpy>=2.0.0
+imageio-ffmpeg>=0.5.1
+
+# 视频校验（形象克隆：单人正面 + 人脸占比）
+opencv-python-headless>=4.10,<5
 
 # 文档处理（RAG / PPT）
 pypdf>=5.0.0

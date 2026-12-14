@@ -24,9 +24,13 @@ async def upload_file(
     user: CurrentUser = Depends(get_current_user),
 ):
     content = await file.read()
-    if len(content) > settings.oss_upload_max_bytes:
-        raise AppError("FILE_TOO_LARGE")
     ext = Path(file.filename or "file").suffix.lower()
+    max_bytes = (
+        settings.video_upload_max_bytes if ext in (".mp4", ".mov")
+        else settings.oss_upload_max_bytes
+    )
+    if len(content) > max_bytes:
+        raise AppError("FILE_TOO_LARGE")
     file_key = f"{user.id}/{uuid.uuid4().hex}{ext}"
 
     if settings.oss_bucket and settings.oss_access_key_id:

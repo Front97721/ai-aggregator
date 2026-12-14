@@ -193,6 +193,9 @@ class DigitalAvatar(Base):
     user_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("users.id"))
     name: Mapped[str] = mapped_column(VARCHAR(64))
     image_url: Mapped[str] = mapped_column(VARCHAR(1024))
+    # 形象克隆的输入素材：用户拍摄的正面视频（MP4/MOV）
+    video_url: Mapped[str] = mapped_column(VARCHAR(1024), default="")
+    duration_seconds: Mapped[int] = mapped_column(INT, default=0)
     created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))
 
 
