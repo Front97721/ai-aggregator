@@ -338,6 +338,12 @@ class CreateDigitalHumanRequest(BaseModel):
     script: str = Field(min_length=1, max_length=2000)
 
 
+class CreateDigitalHumanVoiceRequest(BaseModel):
+    """语音驱动：录音/上传音频本身决定口播内容与音色。"""
+    avatarId: int
+    audioFileKey: str = Field(min_length=1)
+
+
 class DigitalHumanJobView(BaseModel):
     id: int
     avatarId: int

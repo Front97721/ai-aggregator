@@ -160,6 +160,12 @@ export function createDigitalHuman(data: {
 }): Promise<DigitalHumanJob> {
   return request<DigitalHumanJob>({ url: '/digital/human', method: 'POST', data })
 }
+/** 语音驱动：录音/上传音频驱动已选形象出片。 */
+export function createDigitalHumanByVoice(data: {
+  avatarId: number; audioFileKey: string
+}): Promise<DigitalHumanJob> {
+  return request<DigitalHumanJob>({ url: '/digital/human/voice', method: 'POST', data })
+}
 export function listDigitalHumanJobs(page = 1, pageSize = 10): Promise<DigitalHumanJob[]> {
   return request<DigitalHumanJob[]>({ url: `/digital/human?page=${page}&pageSize=${pageSize}` })
 }

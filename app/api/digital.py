@@ -26,8 +26,9 @@ from app.providers.storage import (
     url_to_local_path,
 )
 from app.schemas import (
-    CreateAvatarRequest, CreateDigitalHumanRequest, CreateVoiceRequest,
-    DigitalAvatarView, DigitalHumanJobView, DigitalVoiceView, SuccessResponse,
+    CreateAvatarRequest, CreateDigitalHumanRequest, CreateDigitalHumanVoiceRequest,
+    CreateVoiceRequest, DigitalAvatarView, DigitalHumanJobView, DigitalVoiceView,
+    SuccessResponse,
 )
 
 router = APIRouter(prefix="/digital", tags=["数字人"])
@@ -49,6 +50,11 @@ _AVATAR_PROMPT = (
     "正面半身构图，身体居中，干净的浅色纯色背景，均匀柔和的光线，高清写实，"
     "适合作为数字人视频的形象素材，不要出现文字与水印。"
 )
+
+# 语音驱动录音规范：H5 录音统一转 16k WAV，上传支持常见压缩格式
+_DRIVE_AUDIO_EXTS = (".wav", ".mp3", ".m4a", ".aac", ".ogg", ".webm")
+_DRIVE_MIN_SECONDS = 2
+_DRIVE_MAX_SECONDS = 60
 
 _DURATION_RE = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
 _VIDEO_STREAM_RE = re.compile(r"Stream #\d+:\d+.*?: Video: (.+)")
@@ -127,6 +133,37 @@ def _validate_video(path: Path, file_key: str) -> tuple[float, int, int]:
     if short_edge < _VIDEO_MIN_SHORT_EDGE or long_edge > _VIDEO_MAX_LONG_EDGE:
         raise AppError("INVALID_PARAMS", "视频分辨率需介于 360p 与 4K 之间")
     return duration, width, height
+
+
+def _probe_audio(path: Path) -> float:
+    """读取音频时长：ffmpeg 以 -i 单输入运行时会把 metadata 打印到 stderr。"""
+    proc = subprocess.run(
+        [_ffmpeg_exe(), "-hide_banner", "-i", str(path)],
+        capture_output=True, timeout=120,
+    )
+    text = (proc.stderr or b"").decode("utf-8", errors="ignore")
+    match = _DURATION_RE.search(text)
+    if not match:
+        raise AppError("INVALID_PARAMS", "无法读取音频信息，请换一段 WAV / MP3 / M4A 重试")
+    hours, minutes, seconds = match.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def _validate_drive_audio(path: Path, file_key: str) -> float:
+    """语音驱动的录音/上传音频校验：格式、大小、时长。"""
+    if Path(file_key).suffix.lower() not in _DRIVE_AUDIO_EXTS:
+        raise AppError("INVALID_PARAMS", "音频格式需为 WAV / MP3 / M4A / AAC / OGG")
+    if not path.exists():
+        raise AppError("INVALID_PARAMS", "音频文件不存在，请重新录制或上传")
+    if path.stat().st_size > get_settings().oss_upload_max_bytes:
+        raise AppError("FILE_TOO_LARGE", "音频大小不能超过 50M")
+    duration = _probe_audio(path)
+    if not (_DRIVE_MIN_SECONDS <= duration <= _DRIVE_MAX_SECONDS):
+        raise AppError(
+            "INVALID_PARAMS",
+            f"音频时长需在 {_DRIVE_MIN_SECONDS} 秒至 {_DRIVE_MAX_SECONDS} 秒之间",
+        )
+    return duration
 
 
 def _extract_frame(video: Path, at: float, out: Path) -> bool:
@@ -379,6 +416,66 @@ async def create_digital_human(
         db.add(Asset(
             user_id=user.id, capability=HUMAN_CAP, type="video",
             title=f"数字人·{avatar.name}", url=video_url, source="generated",
+        ))
+        db.commit()
+        db.refresh(job)
+        return DigitalHumanJobView(
+            id=job.id, avatarId=avatar.id, avatarUrl=avatar.image_url,
+            voiceName=job.voice_name, script=job.script, audioUrl=audio_url,
+            videoUrl=video_url, status=job.status, createdAt=job.created_at,
+        )
+    except Exception:
+        _refund(db, user.id, HUMAN_CAP, charge)
+        raise
+
+
+@router.post("/human/voice", response_model=DigitalHumanJobView, summary="语音驱动生成数字人视频")
+async def create_digital_human_by_voice(
+    req: CreateDigitalHumanVoiceRequest,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """语音驱动：录音/上传的音频既是口播内容也是音色来源，驱动已选形象出片。"""
+    avatar = db.get(DigitalAvatar, req.avatarId)
+    if not avatar or avatar.user_id != user.id:
+        raise AppError("INVALID_PARAMS", "请先选择自己的数字形象")
+    try:
+        audio_path = local_file_path(req.audioFileKey)
+    except ValueError as exc:
+        raise AppError("INVALID_PARAMS", "音频文件路径不合法") from exc
+    # 先做硬性规范校验（格式/大小/时长），不通过不扣配额
+    await asyncio.to_thread(_validate_drive_audio, audio_path, req.audioFileKey)
+
+    charge = check_and_reserve(db, user.id, HUMAN_CAP, 2)
+    db.commit()
+    try:
+        # 1) 真实语音识别模型：把这段音频转成口播文案（结果入库，记录里可直接看到说了什么）
+        asr = get_provider("provider-sf-asr", "audio.asr")
+        heard = await asr.execute(ProviderInput(files=[req.audioFileKey]))
+        script = (heard.text or "").strip()
+        if not script:
+            raise ProviderError("没有识别到语音内容，请重新录制或换一段音频")
+        # 2) 真实音色复刻：用这段音频零样本克隆音色，再用克隆音色合成同一段口播
+        raw = await file_key_bytes(req.audioFileKey, timeout=120)
+        slug = f"u{user.id}_{uuid.uuid4().hex[:10]}"
+        voice_uri = await clone_voice(raw, req.audioFileKey.split("/")[-1], script, slug)
+        audio_url = await _tts(script, voice_uri)
+        # 3) 静态形象 + 驱动音频合成 MP4
+        image_path = url_to_local_path(avatar.image_url)
+        out_path = new_generated_path(".mp4")
+        await asyncio.to_thread(_compose_video, image_path, url_to_local_path(audio_url), out_path)
+        video_url = public_url(f"generated/{out_path.name}")
+
+        job = DigitalHumanJob(
+            user_id=user.id, avatar_id=avatar.id, voice_name="录音驱动·我的音色",
+            voice_uri=voice_uri, script=script,
+            audio_url=audio_url, video_url=video_url, status="succeeded",
+        )
+        db.add(job)
+        db.flush()
+        db.add(Asset(
+            user_id=user.id, capability=HUMAN_CAP, type="video",
+            title=f"数字人·{avatar.name}·语音驱动", url=video_url, source="generated",
         ))
         db.commit()
         db.refresh(job)
