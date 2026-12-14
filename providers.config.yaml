@@ -191,6 +191,7 @@ models:
   text.rewrite: *text_tools
   text.summary: *text_tools
   text.copywriting: *text_tools
+  text.travel: *text_tools
   code.helper: *text_tools
   code.bugfix: *text_tools
   code.sql: *text_tools

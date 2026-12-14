@@ -14,6 +14,7 @@ SUPPORTED_CAPABILITIES: dict[str, str] = {
     "text.rewrite": "文案改写",
     "text.summary": "总结摘要",
     "text.copywriting": "文案创作",
+    "text.travel": "旅游推荐",
     "code.helper": "代码助手",
     "code.bugfix": "Bug 诊断",
     "code.sql": "SQL 生成",
@@ -45,6 +46,11 @@ _SYSTEM_PROMPTS: dict[str, str] = {
     "text.copywriting": (
         "你是资深品牌文案策划。根据用户给出的主题与要求，输出可直接发布的文案："
         "包含 3 个备选标题 + 正文 + 3 个话题标签；语气自然有感染力，不要解释创作过程。"
+    ),
+    "text.travel": (
+        "你是资深旅行规划师。根据用户给出的目的地、天数、预算与偏好，输出中文旅游推荐："
+        "先给出一句话行程定位，再按天列出时间、地点、交通与推荐玩法，附必吃美食、"
+        "住宿区域建议、预算估算和 3 条实用提示；信息不确定时说明以实际查询为准。"
     ),
     "code.helper": (
         "你是资深软件工程师。根据需求给出可直接运行的代码，说明关键设计与依赖；"

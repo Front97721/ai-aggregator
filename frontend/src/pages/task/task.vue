@@ -83,6 +83,35 @@
         </view>
       </view>
 
+      <!-- 旅游推荐：天数 / 预算 / 偏好 -->
+      <view v-if="capability === 'text.travel'" class="opts">
+        <text class="opts-label">行程天数</text>
+        <view class="opts-row">
+          <text
+            v-for="d in travelDayOptions" :key="d"
+            class="chip" :class="{ active: travelDays === d }"
+            @tap="travelDays = d"
+          >{{ d }}</text>
+        </view>
+        <text class="opts-label">预算档位</text>
+        <view class="opts-row">
+          <text
+            v-for="b in travelBudgetOptions" :key="b"
+            class="chip" :class="{ active: travelBudget === b }"
+            @tap="travelBudget = b"
+          >{{ b }}</text>
+        </view>
+        <text class="opts-label">偏好（可多选）</text>
+        <view class="opts-row">
+          <text
+            v-for="p in travelPrefOptions" :key="p"
+            class="chip" :class="{ active: travelPrefs.includes(p) }"
+            @tap="toggleTravelPref(p)"
+          >{{ p }}</text>
+        </view>
+        <text class="hint">所选条件会附加到提示词，让行程更贴合你的需求</text>
+      </view>
+
       <!-- 视频参数 -->
       <view v-if="capability.startsWith('video.') && capability !== 'video.subtitle'" class="opts">
         <text class="opts-label">时长</text>
@@ -110,7 +139,9 @@
 
     <!-- 3. 结果 -->
     <view v-else class="section">
-      <text v-if="resultText" class="result-text" selectable>{{ resultText }}</text>
+      <view v-if="resultText" class="result-md">
+        <rich-text :nodes="resultHtml" />
+      </view>
       <text v-if="resultImages.length" class="result-count">共生成 {{ resultImages.length }} 张图片</text>
       <view v-if="resultImages.length" class="image-carousel">
         <view class="carousel-stage">
@@ -168,6 +199,7 @@ import { uploadFile, addPromptFavorite } from '../../api/app'
 import { CAPABILITIES } from '../../data/capabilities'
 import type { ModelItem, TaskView, CreateTaskResult } from '../../api/types'
 import { pollTask } from '../../utils/poller'
+import { renderMarkdown } from '../../utils/markdown'
 
 const capability = ref('image.text2img')
 const models = ref<ModelItem[]>([])
@@ -198,6 +230,12 @@ let poller: { stop: () => void } | null = null
 let timer: ReturnType<typeof setInterval> | null = null
 
 const styles = ['更专业', '更口语', '更精简', '更有感染力']
+const travelDays = ref('3天2晚')
+const travelBudget = ref('舒适')
+const travelPrefs = ref<string[]>(['美食', '人文'])
+const travelDayOptions = ['2天1晚', '3天2晚', '5天4晚', '7天6晚']
+const travelBudgetOptions = ['经济', '舒适', '高端']
+const travelPrefOptions = ['美食', '人文', '自然', '亲子', '购物', '摄影']
 const voices = [
   { label: '男声·沉稳', value: 'FunAudioLLM/CosyVoice2-0.5B:alex' },
   { label: '女声·亲和', value: 'FunAudioLLM/CosyVoice2-0.5B:anna' },
@@ -225,6 +263,7 @@ const promptPlaceholder = computed(() => {
     'text.prompt': '输入你的想法，例如：一只穿着宇航服的猫站在月球上',
     'text.rewrite': '粘贴需要改写的原文',
     'text.copywriting': '描述文案主题与平台，例如：为一款便携咖啡机写一条小红书种草文案',
+    'text.travel': '描述目的地、天数与偏好，例如：帮我规划成都 3 天 2 晚行程，喜欢美食和人文，预算 2000 元',
     'text.summary': '粘贴需要总结的长文',
     'code.helper': '描述你的编码需求，例如：用 Python 实现一个带重试的 HTTP 下载器',
     'code.bugfix': '粘贴报错信息或代码，说明期望行为',
@@ -240,6 +279,7 @@ const uploadHint = computed(() => {
 const resultImages = computed(() => (capability.value.startsWith('image.') ? resultFiles.value : []))
 const resultVideo = computed(() => (capability.value.startsWith('video.') && capability.value !== 'video.subtitle' ? resultFiles.value[0] || '' : ''))
 const resultAudio = computed(() => (capability.value === 'audio.tts' ? resultFiles.value[0] || '' : ''))
+const resultHtml = computed(() => renderMarkdown(resultText.value))
 
 function goBack() { uni.navigateBack() }
 
@@ -272,6 +312,12 @@ async function loadPref() {
 function onModelChange(id: string | null) {
   selectedModel.value = id
   request({ url: '/me/model-prefs', method: 'PUT', data: { capability: capability.value, modelId: id } }).catch(() => {})
+}
+
+function toggleTravelPref(pref: string) {
+  const index = travelPrefs.value.indexOf(pref)
+  if (index >= 0) travelPrefs.value.splice(index, 1)
+  else travelPrefs.value.push(pref)
 }
 
 function chooseFile() {
@@ -331,6 +377,11 @@ async function submit() {
   try {
     const params: Record<string, unknown> = {}
     if (capability.value === 'text.rewrite') params.style = style.value
+    if (capability.value === 'text.travel') {
+      const parts = [`行程天数：${travelDays.value}`, `预算档位：${travelBudget.value}`]
+      if (travelPrefs.value.length) parts.push(`偏好：${travelPrefs.value.join('、')}`)
+      params.style = parts.join('；')
+    }
     if (capability.value === 'image.text2img') params.count = imageCount.value
     if (capability.value === 'audio.tts') params.voice = voice.value
     if (capability.value.startsWith('video.') && capability.value !== 'video.subtitle') {
@@ -523,6 +574,7 @@ async function favoritePrompt() {
 .opts { margin-top: 14px; }
 .opts-label { font-size: 12px; color: #8b97ab; }
 .opts-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.opts-row + .opts-label { display: block; margin-top: 14px; }
 .primary {
   margin-top: 16px; height: 44px; line-height: 44px; border-radius: 999px;
   background: linear-gradient(95deg, #36e6b0, #2ecbc0); color: #05231b; font-weight: 700;
@@ -563,7 +615,7 @@ async function favoritePrompt() {
 .carousel-hint { font-size: 11px; color: #7f8ca0; }
 .carousel-actions { display: flex; gap: 10px; margin-top: 12px; }
 .download-icon { transform: rotate(180deg); }
-.result-text { font-size: 14px; line-height: 1.75; display: block; white-space: pre-wrap; }
+.result-md { display: block; }
 .result-img { width: 100%; border-radius: 10px; margin-top: 10px; }
 .result-video { width: 100%; height: 220px; border-radius: 10px; margin-top: 10px; }
 .audio-box { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.05); }

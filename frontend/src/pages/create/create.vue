@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
@@ -9,6 +9,18 @@ import type { CapabilityItem } from '../../data/capabilities'
 
 const featurePage = ref(0)
 const unreadCount = ref(0)
+
+/**
+ * 常用工具：列优先两两分组，每列上下 2 个，固定 2 行 × 5 列为一屏，
+ * 超出部分通过 scroll-view 横向滑出（每 2 个占一列，第 11 个起进入可滑动区）。
+ */
+const toolColumns = computed<CapabilityItem[][]>(() => {
+  const cols: CapabilityItem[][] = []
+  for (let i = 0; i < COMMON_TOOLS.length; i += 2) {
+    cols.push(COMMON_TOOLS.slice(i, i + 2))
+  }
+  return cols
+})
 
 onShow(refreshUnread)
 
@@ -85,18 +97,24 @@ function onFeatureChange(e: { detail: { current: number } }) {
       </view>
     </view>
 
-    <!-- 常用工具 -->
+    <!-- 常用工具：两排五列，超出横向滑动 -->
     <view class="section-title">常用工具</view>
     <view class="tools-panel card">
-      <view
-        v-for="item in COMMON_TOOLS"
-        :key="item.id"
-        class="tool-cell"
-        @tap="open(item)"
-      >
-        <view class="tool-icon"><Icon :name="item.icon" :size="21" /></view>
-        <text class="tool-name">{{ item.name }}</text>
-      </view>
+      <scroll-view scroll-x class="tools-scroll" :show-scrollbar="false">
+        <view class="tools-track">
+          <view v-for="(col, ci) in toolColumns" :key="ci" class="tool-col">
+            <view
+              v-for="item in col"
+              :key="item.id"
+              class="tool-cell"
+              @tap="open(item)"
+            >
+              <view class="tool-icon"><Icon :name="item.icon" :size="21" /></view>
+              <text class="tool-name">{{ item.name }}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
     </view>
 
     <TabBar current="create" />
@@ -169,9 +187,17 @@ function onFeatureChange(e: { detail: { current: number } }) {
 .feature-desc { font-size: 11px; color: #a8b5c8; }
 
 .tools-panel {
-  display: grid; grid-template-columns: repeat(5, 1fr);
-  gap: 14px 4px; padding: 16px 10px;
+  padding: 16px 10px;
   background: rgba(20, 27, 42, .78);
+}
+.tools-scroll { width: 100%; }
+.tools-track {
+  display: flex; flex-direction: row; gap: 4px; width: 100%;
+}
+/* 每列宽度 = (可视宽度 - 4 个列间距) / 5，正好容纳 5 列；更多列溢出后横向滑动 */
+.tool-col {
+  flex: 0 0 calc((100% - 16px) / 5);
+  display: flex; flex-direction: column; gap: 14px;
 }
 .tool-cell { display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .tool-icon {

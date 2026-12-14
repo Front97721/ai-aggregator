@@ -3,7 +3,7 @@
  * enabled 表示该能力已接入真实模型服务（当前：AI 对话、文生图）；
  * 未接入真实供应商的能力不会返回模拟结果，点击明确提示而非发出无效请求。
  */
-export type GroupKey = 'image' | 'video' | 'text' | 'office'
+export type GroupKey = 'image' | 'video' | 'text' | 'office' | 'life'
 export type ThemeKey = 'teal' | 'purple' | 'blue' | 'indigo'
 
 export interface CapabilityItem {
@@ -20,7 +20,8 @@ export const GROUPS: { key: GroupKey; label: string }[] = [
   { key: 'image', label: '图像创作' },
   { key: 'video', label: '视频处理' },
   { key: 'text', label: '文本生成' },
-  { key: 'office', label: '办公编程' }
+  { key: 'office', label: '办公编程' },
+  { key: 'life', label: '生活服务' }
 ]
 
 export const CATEGORY_TABS: { key: GroupKey | 'all'; label: string }[] = [
@@ -28,7 +29,8 @@ export const CATEGORY_TABS: { key: GroupKey | 'all'; label: string }[] = [
   { key: 'image', label: '图像' },
   { key: 'video', label: '视频' },
   { key: 'text', label: '文本' },
-  { key: 'office', label: '办公' }
+  { key: 'office', label: '办公' },
+  { key: 'life', label: '生活' }
 ]
 
 export const CAPABILITIES: CapabilityItem[] = [
@@ -56,7 +58,9 @@ export const CAPABILITIES: CapabilityItem[] = [
   { id: 'digital.avatar_clone', name: '形象克隆', desc: '照片生成数字形象', icon: 'user', group: 'image', theme: 'teal', enabled: true },
   { id: 'digital.voice_clone', name: '声音克隆', desc: '参考音频复刻音色', icon: 'mic', group: 'video', theme: 'purple', enabled: true },
   { id: 'text.copywriting', name: '文案创作', desc: '一键生成营销文案', icon: 'edit', group: 'text', theme: 'blue', enabled: true },
-  { id: 'digital.human', name: '生成数字人', desc: '形象与声音合成视频', icon: 'videoplay', group: 'video', theme: 'indigo', enabled: true }
+  { id: 'digital.human', name: '生成数字人', desc: '形象与声音合成视频', icon: 'videoplay', group: 'video', theme: 'indigo', enabled: true },
+  // 生活服务
+  { id: 'text.travel', name: '旅游推荐', desc: '定制行程与玩法建议', icon: 'compass', group: 'life', theme: 'teal', enabled: true }
 ]
 
 /** 创作页 2×2 主能力卡片 */
@@ -70,10 +74,11 @@ export const FEATURED_PAGES: CapabilityItem[][] = [
   [CAPABILITIES[16], CAPABILITIES[17], CAPABILITIES[18], CAPABILITIES[19]]
 ]
 
-/** 创作页「常用工具」两行宫格 */
+/** 创作页「常用工具」宫格（末项不足一行时居中显示） */
 export const COMMON_TOOLS: CapabilityItem[] = [
   CAPABILITIES[9], CAPABILITIES[8], CAPABILITIES[2], CAPABILITIES[3], CAPABILITIES[7],
-  CAPABILITIES[6], CAPABILITIES[10], CAPABILITIES[11], CAPABILITIES[12], CAPABILITIES[13]
+  CAPABILITIES[6], CAPABILITIES[10], CAPABILITIES[11], CAPABILITIES[12], CAPABILITIES[13],
+  CAPABILITIES[20]
 ]
 
 export function byGroup(group: GroupKey): CapabilityItem[] {
