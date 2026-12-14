@@ -148,6 +148,28 @@ export interface QuotaPack { id: string; name: string; quota: number; price: num
 export interface UserStats { works: number; generations: number; favorites: number; quotaTotal: number }
 export interface ModelPrefItem { capability: string; name: string; modelId: string | null }
 
+/* ---------- 消息中心 ---------- */
+export type NotificationCategory = 'task' | 'quota' | 'system'
+
+export interface NotificationItem {
+  id: number
+  category: NotificationCategory
+  title: string
+  content: string
+  link: string | null
+  isRead: boolean
+  createdAt: string | null
+}
+
+export interface NotificationList {
+  items: NotificationItem[]
+  total: number
+  unreadCount: number
+  page: number
+  pageSize: number
+  hasMore: boolean
+}
+
 /* ---------- 数字人 ---------- */
 export interface DigitalAvatar {
   id: number

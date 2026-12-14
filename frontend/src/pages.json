@@ -65,6 +65,10 @@
       "style": { "navigationBarTitleText": "AI 对话", "navigationStyle": "custom" }
     },
     {
+      "path": "pages/message/message",
+      "style": { "navigationBarTitleText": "消息中心", "navigationStyle": "custom" }
+    },
+    {
       "path": "pages/login/login",
       "style": { "navigationBarTitleText": "登录", "navigationStyle": "custom" }
     }

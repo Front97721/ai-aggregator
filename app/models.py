@@ -210,6 +210,23 @@ class DigitalVoice(Base):
     created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))
 
 
+# ---------- 消息中心：由真实业务事件写入（生成完成、额度变动等） ----------
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("idx_notif_user_created", "user_id", "created_at"),
+        Index("idx_notif_user_read", "user_id", "is_read"),
+    )
+    id: Mapped[int] = mapped_column(BIGINT, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("users.id"))
+    category: Mapped[str] = mapped_column(VARCHAR(24), default="system")  # task / quota / system
+    title: Mapped[str] = mapped_column(VARCHAR(120))
+    content: Mapped[str] = mapped_column(TEXT)
+    link: Mapped[str | None] = mapped_column(VARCHAR(255), nullable=True)
+    is_read: Mapped[bool] = mapped_column(BOOLEAN, default=False)
+    created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))
+
+
 class DigitalHumanJob(Base):
     __tablename__ = "digital_human_jobs"
     __table_args__ = (Index("idx_dh_user_created", "user_id", "created_at"),)

@@ -303,6 +303,30 @@ class ModelPrefItem(BaseModel):
     modelId: str | None = None
 
 
+# ---------- 消息中心 ----------
+class NotificationView(BaseModel):
+    id: int
+    category: str
+    title: str
+    content: str
+    link: str | None = None
+    isRead: bool
+    createdAt: datetime | None = None
+
+
+class NotificationListResponse(BaseModel):
+    items: list[NotificationView]
+    total: int
+    unreadCount: int
+    page: int = 1
+    pageSize: int = 20
+    hasMore: bool = False
+
+
+class UnreadCountResponse(BaseModel):
+    unreadCount: int
+
+
 # ---------- 数字人 ----------
 class DigitalAvatarView(BaseModel):
     id: int

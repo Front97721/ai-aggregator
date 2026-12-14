@@ -17,6 +17,7 @@ from app.common.errors import AppError
 from app.config import get_settings
 from app.database import get_db
 from app.domain.billing.quota import check_and_reserve
+from app.domain.notifications.service import CATEGORY_TASK, notify
 from app.models import Asset, DigitalAvatar, DigitalHumanJob, DigitalVoice, UserQuota
 from app.providers.audio.siliconflow_voice import clone_voice
 from app.providers.base import ProviderError, ProviderInput
@@ -417,6 +418,11 @@ async def create_digital_human(
             user_id=user.id, capability=HUMAN_CAP, type="video",
             title=f"数字人·{avatar.name}", url=video_url, source="generated",
         ))
+        notify(
+            db, user.id, CATEGORY_TASK, "数字人视频已生成",
+            f"形象「{avatar.name}」的数字人视频已完成，可在本页记录中查看与下载。",
+            "/pages/digital/human",
+        )
         db.commit()
         db.refresh(job)
         return DigitalHumanJobView(
@@ -477,6 +483,11 @@ async def create_digital_human_by_voice(
             user_id=user.id, capability=HUMAN_CAP, type="video",
             title=f"数字人·{avatar.name}·语音驱动", url=video_url, source="generated",
         ))
+        notify(
+            db, user.id, CATEGORY_TASK, "数字人视频已生成",
+            f"形象「{avatar.name}」的语音驱动视频已完成，可在本页记录中查看与下载。",
+            "/pages/digital/human",
+        )
         db.commit()
         db.refresh(job)
         return DigitalHumanJobView(

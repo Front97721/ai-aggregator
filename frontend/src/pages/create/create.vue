@@ -1,11 +1,25 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
+import { getUnreadNotificationCount } from '../../api/app'
 import { FEATURED_PAGES, COMMON_TOOLS, openCapability } from '../../data/capabilities'
 import type { CapabilityItem } from '../../data/capabilities'
 
 const featurePage = ref(0)
+const unreadCount = ref(0)
+
+onShow(refreshUnread)
+
+async function refreshUnread() {
+  try {
+    const res = await getUnreadNotificationCount()
+    unreadCount.value = res.unreadCount
+  } catch { /* 未登录或网络异常时保持静默，红点不显示 */ }
+}
+
+function goMessages() { uni.navigateTo({ url: '/pages/message/message' }) }
 
 function open(item: CapabilityItem) { openCapability(item) }
 function onFeatureChange(e: { detail: { current: number } }) {
@@ -19,7 +33,12 @@ function onFeatureChange(e: { detail: { current: number } }) {
     <view class="nav">
       <text class="nav-title">AI 聚合工坊</text>
       <view class="nav-actions">
-        <Icon name="bell" :size="21" />
+        <view class="bell-wrap" @tap="goMessages">
+          <Icon name="bell" :size="21" />
+          <view v-if="unreadCount > 0" class="bell-badge">
+            <text class="bell-badge-text">{{ unreadCount > 99 ? '99+' : unreadCount }}</text>
+          </view>
+        </view>
         <view class="avatar"><text class="avatar-text">A</text></view>
       </view>
     </view>
@@ -86,6 +105,15 @@ function onFeatureChange(e: { detail: { current: number } }) {
 
 <style scoped>
 .create-page { padding-top: 4px; }
+.bell-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+.bell-badge {
+  position: absolute; top: -5px; right: -9px;
+  min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 999px; background: #ff4d5e;
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid #0b0f1a;
+}
+.bell-badge-text { font-size: 9px; font-weight: 700; color: #fff; line-height: 1; }
 .avatar {
   width: 32px; height: 32px; border-radius: 50%;
   background: linear-gradient(140deg, #5b8cff, #9a6cff);

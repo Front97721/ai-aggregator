@@ -14,6 +14,7 @@ from app.database import SessionLocal
 from app.domain.billing.quota import rollback, settle
 from app.domain.capabilities.registry import to_provider_input
 from app.domain.moderation.moderation import require_output_passed
+from app.domain.notifications.service import notify_task_failed, notify_task_succeeded
 from app.domain.router.router import resolve_with_failover
 from app.domain.tasks.state_machine import assert_transition
 from app.models import Asset, Task, User
@@ -99,6 +100,7 @@ async def _execute(task_id: int) -> None:
                 require_output_passed(output.text)
             except AppError as exc:
                 _set_status(db, task, "rejected", exc.code)
+                notify_task_failed(db, task, exc.code)
                 rollback(db, task)
                 db.commit()
                 return
@@ -116,6 +118,7 @@ async def _execute(task_id: int) -> None:
             cost_per_unit=resolved.provider.cost_per_unit,
             units=output.units,
         )
+        notify_task_succeeded(db, task)
         _set_status(db, task, "succeeded")
 
     except Exception as exc:  # noqa: BLE001 - worker 顶层兜底，保证任务不悬挂
@@ -123,6 +126,7 @@ async def _execute(task_id: int) -> None:
         if task and task.status in ("queued", "running"):
             code = exc.code if isinstance(exc, AppError) else "INTERNAL_ERROR"
             _set_status(db, task, "failed", code)
+            notify_task_failed(db, task, code)
             rollback(db, task)
             db.commit()
     finally:

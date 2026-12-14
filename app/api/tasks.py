@@ -172,6 +172,8 @@ def cancel_task(
     task.error_code = "CANCELLED"
     db.commit()
     from app.domain.billing.quota import rollback
+    from app.domain.notifications.service import notify_task_failed
+    notify_task_failed(db, task, "CANCELLED")
     rollback(db, task)
     db.commit()
     return CreateTaskResponse(taskId=str(task.id), status=task.status, modelId=task.model_id)

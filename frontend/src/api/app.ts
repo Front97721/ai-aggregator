@@ -3,8 +3,8 @@ import { API_BASE } from '../config'
 import { ApiError, getToken, request } from './request'
 import type {
   AssetItem, AssetList, ConversationDetail, ConversationItem, DigitalAvatar,
-  DigitalHumanJob, DigitalVoice, FeedbackItem, FolderItem, ModelPrefItem, OrderItem,
-  PresetVoice, PromptFavorite, QuotaPack, UserStats,
+  DigitalHumanJob, DigitalVoice, FeedbackItem, FolderItem, ModelPrefItem,
+  NotificationList, OrderItem, PresetVoice, PromptFavorite, QuotaPack, UserStats,
 } from './types'
 
 /* ---------- 上传 ---------- */
@@ -129,6 +129,29 @@ export function listModelPrefs(): Promise<ModelPrefItem[]> {
 }
 export function saveModelPref(capability: string, modelId: string): Promise<{ success: boolean }> {
   return request({ url: '/me/model-prefs', method: 'PUT', data: { capability, modelId } })
+}
+
+/* ---------- 消息中心 ---------- */
+export function listNotifications(params: {
+  page?: number; pageSize?: number; category?: string; unread?: boolean
+} = {}): Promise<NotificationList> {
+  const qs = Object.keys(params)
+    .filter((k) => params[k as keyof typeof params] !== undefined)
+    .map((k) => `${k}=${encodeURIComponent(String(params[k as keyof typeof params]))}`)
+    .join('&')
+  return request<NotificationList>({ url: '/me/notifications' + (qs ? `?${qs}` : '') })
+}
+
+export function getUnreadNotificationCount(): Promise<{ unreadCount: number }> {
+  return request<{ unreadCount: number }>({ url: '/me/notifications/unread-count' })
+}
+
+export function markNotificationRead(id: number): Promise<{ success: boolean }> {
+  return request({ url: `/me/notifications/${id}/read`, method: 'POST' })
+}
+
+export function markAllNotificationsRead(): Promise<{ success: boolean }> {
+  return request({ url: '/me/notifications/read-all', method: 'POST' })
 }
 
 /* ---------- 数字人 ---------- */

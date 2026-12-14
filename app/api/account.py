@@ -13,6 +13,7 @@ from app.common.errors import AppError
 from app.database import get_db
 from app.domain.billing.quota import grant_quota
 from app.domain.capabilities.registry import SUPPORTED_CAPABILITIES
+from app.domain.notifications.service import notify_quota_granted
 from app.models import (
     Asset, Feedback, Order, PromptFavorite, Task, User, UserModelPref, UserQuota,
 )
@@ -101,6 +102,7 @@ def create_order(
     )
     db.add(order)
     grant_quota(db, user.id, pack["quota"])
+    notify_quota_granted(db, user.id, pack["quota"], order.order_no)
     db.commit()
     db.refresh(order)
     return OrderView(

@@ -79,6 +79,21 @@ CREATE TABLE IF NOT EXISTS document_chunks (
   CONSTRAINT fk_chunks_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 消息中心：由真实业务事件写入（生成任务完成/失败、额度到账等），不预置演示数据。
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  category VARCHAR(24) NOT NULL DEFAULT 'system',  -- task / quota / system
+  title VARCHAR(120) NOT NULL,
+  content TEXT NOT NULL,
+  link VARCHAR(255),                               -- 点击通知跳转的前端路径
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY idx_notif_user_created (user_id, created_at),
+  KEY idx_notif_user_read (user_id, is_read),
+  CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 不预置任何演示 / 测试账号：首次使用通过 /auth/register 注册，
 -- 配额由注册流程按能力自动初始化（见 app/api/auth.py）。
 -- 生产环境同样禁止预置弱口令账号。

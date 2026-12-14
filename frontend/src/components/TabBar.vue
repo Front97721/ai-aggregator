@@ -31,6 +31,7 @@ function go(tab: TabItem) {
       </view>
       <view v-if="i === 1" class="tab-item fab-slot" @tap="go(tabs[2])">
         <view class="fab" :class="{ 'fab-active': current === 'assistant' }">
+          <view class="fab-halo" aria-hidden="true"></view>
           <text class="fab-text">AI</text>
         </view>
         <text class="tab-label" :class="{ 'label-active': current === 'assistant' }">AI 助手</text>
@@ -56,6 +57,7 @@ function go(tab: TabItem) {
 .label-active { color: #2fe0a8; }
 .fab-slot { position: relative; }
 .fab {
+  position: relative; isolation: isolate;
   width: 50px; height: 50px; border-radius: 50%; margin-top: -26px;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(140deg, #3ce9b4, #1fb8c9);
@@ -63,5 +65,26 @@ function go(tab: TabItem) {
   border: 3px solid #0a0e18;
 }
 .fab-active { box-shadow: 0 6px 24px rgba(47, 224, 168, .65); }
-.fab-text { color: #05231b; font-size: 17px; font-weight: 800; letter-spacing: -1px; }
+.fab-text { position: relative; z-index: 1; color: #05231b; font-size: 17px; font-weight: 800; letter-spacing: -1px; }
+
+/* 呼吸光晕：只动 transform / opacity，不参与布局，避免抖动与重排 */
+.fab-halo {
+  position: absolute; left: -12px; right: -12px; top: -12px; bottom: -12px;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(60, 233, 180, .38) 0%, rgba(47, 224, 168, .22) 46%, rgba(47, 224, 168, 0) 72%);
+  animation: fab-halo-breathe 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.fab-active .fab-halo {
+  left: -18px; right: -18px; top: -18px; bottom: -18px;
+  background: radial-gradient(circle, rgba(60, 233, 180, .55) 0%, rgba(47, 224, 168, .3) 48%, rgba(47, 224, 168, 0) 74%);
+  animation-duration: 2.1s;
+}
+@keyframes fab-halo-breathe {
+  0%, 100% { transform: scale(.9); opacity: .55; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fab-halo, .fab-active .fab-halo { animation: none; opacity: .8; }
+}
 </style>
