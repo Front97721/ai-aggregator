@@ -13,6 +13,7 @@ SUPPORTED_CAPABILITIES: dict[str, str] = {
     "text.prompt": "提示词优化",
     "text.rewrite": "文案改写",
     "text.summary": "总结摘要",
+    "text.copywriting": "文案创作",
     "code.helper": "代码助手",
     "code.bugfix": "Bug 诊断",
     "code.sql": "SQL 生成",
@@ -40,6 +41,10 @@ _SYSTEM_PROMPTS: dict[str, str] = {
     "text.summary": (
         "你是内容分析专家。对用户提供的长文做结构化总结：先给出一句话结论，再列出 3-6 条要点，"
         "必要时标注关键数据。使用中文。"
+    ),
+    "text.copywriting": (
+        "你是资深品牌文案策划。根据用户给出的主题与要求，输出可直接发布的文案："
+        "包含 3 个备选标题 + 正文 + 3 个话题标签；语气自然有感染力，不要解释创作过程。"
     ),
     "code.helper": (
         "你是资深软件工程师。根据需求给出可直接运行的代码，说明关键设计与依赖；"

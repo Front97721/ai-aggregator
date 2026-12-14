@@ -224,6 +224,7 @@ const promptPlaceholder = computed(() => {
     'audio.tts': '输入要配音的文字，支持长段落',
     'text.prompt': '输入你的想法，例如：一只穿着宇航服的猫站在月球上',
     'text.rewrite': '粘贴需要改写的原文',
+    'text.copywriting': '描述文案主题与平台，例如：为一款便携咖啡机写一条小红书种草文案',
     'text.summary': '粘贴需要总结的长文',
     'code.helper': '描述你的编码需求，例如：用 Python 实现一个带重试的 HTTP 下载器',
     'code.bugfix': '粘贴报错信息或代码，说明期望行为',

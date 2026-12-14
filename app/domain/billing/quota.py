@@ -33,6 +33,10 @@ DEFAULT_QUOTAS: dict[str, int] = {
     "video.subtitle": 50,
     "audio.tts": 100,
     "document.pdf_qa": 100,
+    "text.copywriting": 500,
+    "image.avatar_clone": 30,
+    "audio.voice_clone": 20,
+    "video.digital_human": 20,
 }
 
 

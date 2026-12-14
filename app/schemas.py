@@ -301,3 +301,48 @@ class ModelPrefItem(BaseModel):
     capability: str
     name: str
     modelId: str | None = None
+
+
+# ---------- 数字人 ----------
+class DigitalAvatarView(BaseModel):
+    id: int
+    name: str
+    imageUrl: str
+    createdAt: datetime | None = None
+
+
+class CreateAvatarRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    fileKey: str = Field(min_length=1)
+
+
+class DigitalVoiceView(BaseModel):
+    id: int
+    name: str
+    voiceUri: str
+    createdAt: datetime | None = None
+
+
+class CreateVoiceRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    fileKey: str = Field(min_length=1)
+    refText: str = Field(min_length=1, max_length=500)
+
+
+class CreateDigitalHumanRequest(BaseModel):
+    avatarId: int
+    voiceUri: str = Field(min_length=1)
+    voiceName: str = ""
+    script: str = Field(min_length=1, max_length=2000)
+
+
+class DigitalHumanJobView(BaseModel):
+    id: int
+    avatarId: int
+    avatarUrl: str = ""
+    voiceName: str = ""
+    script: str
+    audioUrl: str
+    videoUrl: str
+    status: str
+    createdAt: datetime | None = None

@@ -60,6 +60,22 @@ def local_file_path(file_key: str) -> Path:
     return path
 
 
+def url_to_local_path(url: str) -> Path:
+    """把 /static/ 公开地址还原成本地文件路径（用于数字人视频合成）。"""
+    marker = "/static/"
+    if marker not in url:
+        raise ValueError("仅支持本地持久化文件")
+    return local_file_path(url.split(marker, 1)[1])
+
+
+def new_generated_path(suffix: str = ".mp4") -> Path:
+    """生成本地产物落盘路径（uploads/generated/<uuid><suffix>）。"""
+    settings = get_settings()
+    path = settings.upload_dir / _SUBDIR / f"{uuid.uuid4().hex}{suffix}"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 async def file_key_bytes(file_key: str, timeout: float = 30.0) -> bytes:
     """读取已上传文件的字节：本地 uploads/ 或 http(s) 地址。"""
     if file_key.startswith(("http://", "https://")):

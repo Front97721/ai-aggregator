@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
-import { FEATURED, COMMON_TOOLS, openCapability } from '../../data/capabilities'
+import { FEATURED_PAGES, COMMON_TOOLS, openCapability } from '../../data/capabilities'
 import type { CapabilityItem } from '../../data/capabilities'
 
+const featurePage = ref(0)
+
 function open(item: CapabilityItem) { openCapability(item) }
+function onFeatureChange(e: { detail: { current: number } }) {
+  featurePage.value = e.detail.current
+}
 </script>
 
 <template>
@@ -27,21 +33,36 @@ function open(item: CapabilityItem) { openCapability(item) }
       <view class="hero-art"><text class="hero-ai">AI</text></view>
     </view>
 
-    <!-- 4 个主能力 -->
-    <view class="featured">
-      <view
-        v-for="item in FEATURED"
-        :key="item.id"
-        class="feature card"
-        :class="'theme-' + item.theme"
-        @tap="open(item)"
-      >
-        <view class="feature-flower" :class="'flower-' + item.theme" />
-        <text class="feature-name">{{ item.name }}</text>
-        <view class="feature-foot">
-          <Icon :name="item.icon" :size="18" />
-          <text class="feature-desc">{{ item.desc }}</text>
-        </view>
+    <!-- 四宫格主能力：左右滑动切换 -->
+    <view class="featured-wrap">
+      <swiper class="featured-swiper" :current="featurePage" circular @change="onFeatureChange">
+        <swiper-item v-for="(page, pi) in FEATURED_PAGES" :key="pi">
+          <view class="featured">
+            <view
+              v-for="item in page"
+              :key="item.id"
+              class="feature card"
+              :class="'theme-' + item.theme"
+              @tap="open(item)"
+            >
+              <view class="feature-flower" :class="'flower-' + item.theme" />
+              <text class="feature-name">{{ item.name }}</text>
+              <view class="feature-foot">
+                <Icon :name="item.icon" :size="18" />
+                <text class="feature-desc">{{ item.desc }}</text>
+              </view>
+            </view>
+          </view>
+        </swiper-item>
+      </swiper>
+      <view class="page-dots">
+        <view
+          v-for="(page, pi) in FEATURED_PAGES"
+          :key="pi"
+          class="page-dot"
+          :class="{ active: featurePage === pi }"
+          @tap="featurePage = pi"
+        />
       </view>
     </view>
 
@@ -91,7 +112,12 @@ function open(item: CapabilityItem) { openCapability(item) }
 }
 .hero-ai { font-size: 50px; font-weight: 800; color: rgba(255, 255, 255, .94); font-style: italic; letter-spacing: -4px; }
 
-.featured { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 14px; }
+.featured-wrap { margin-top: 14px; }
+.featured-swiper { height: 292px; }
+.featured { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; height: 292px; }
+.page-dots { display: flex; justify-content: center; gap: 6px; padding-top: 10px; }
+.page-dot { width: 6px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .22); transition: all .2s; }
+.page-dot.active { width: 18px; background: #2fe0a8; }
 .feature {
   position: relative; overflow: hidden; height: 140px; padding: 14px;
   display: flex; flex-direction: column; justify-content: space-between;

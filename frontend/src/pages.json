@@ -45,6 +45,18 @@
       "style": { "navigationBarTitleText": "账号安全", "navigationStyle": "custom" }
     },
     {
+      "path": "pages/digital/avatar",
+      "style": { "navigationBarTitleText": "形象克隆", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/digital/voice",
+      "style": { "navigationBarTitleText": "声音克隆", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/digital/human",
+      "style": { "navigationBarTitleText": "生成数字人", "navigationStyle": "custom" }
+    },
+    {
       "path": "pages/task/task",
       "style": { "navigationBarTitleText": "创作", "navigationStyle": "custom" }
     },

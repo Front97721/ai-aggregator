@@ -183,3 +183,40 @@ class Order(Base):
     quota_granted: Mapped[int] = mapped_column(INT)
     status: Mapped[str] = mapped_column(VARCHAR(16), default="paid")
     created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))
+
+
+# ---------- 数字人：形象克隆 / 声音克隆 / 数字人视频 ----------
+class DigitalAvatar(Base):
+    __tablename__ = "digital_avatars"
+    __table_args__ = (Index("idx_avatar_user_created", "user_id", "created_at"),)
+    id: Mapped[int] = mapped_column(BIGINT, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(VARCHAR(64))
+    image_url: Mapped[str] = mapped_column(VARCHAR(1024))
+    created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))
+
+
+class DigitalVoice(Base):
+    __tablename__ = "digital_voices"
+    __table_args__ = (Index("idx_voice_user_created", "user_id", "created_at"),)
+    id: Mapped[int] = mapped_column(BIGINT, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(VARCHAR(64))
+    voice_uri: Mapped[str] = mapped_column(VARCHAR(255))
+    ref_text: Mapped[str] = mapped_column(TEXT)
+    created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))
+
+
+class DigitalHumanJob(Base):
+    __tablename__ = "digital_human_jobs"
+    __table_args__ = (Index("idx_dh_user_created", "user_id", "created_at"),)
+    id: Mapped[int] = mapped_column(BIGINT, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("users.id"))
+    avatar_id: Mapped[int] = mapped_column(BIGINT, ForeignKey("digital_avatars.id"))
+    voice_name: Mapped[str] = mapped_column(VARCHAR(64), default="")
+    voice_uri: Mapped[str] = mapped_column(VARCHAR(255))
+    script: Mapped[str] = mapped_column(TEXT)
+    audio_url: Mapped[str] = mapped_column(VARCHAR(1024))
+    video_url: Mapped[str] = mapped_column(VARCHAR(1024))
+    status: Mapped[str] = mapped_column(VARCHAR(16), default="succeeded")
+    created_at = mapped_column(MySQLDateTime(fsp=3), server_default=func.current_timestamp(3))

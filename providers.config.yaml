@@ -190,6 +190,7 @@ models:
       description: "深度推理，适合复杂任务"
   text.rewrite: *text_tools
   text.summary: *text_tools
+  text.copywriting: *text_tools
   code.helper: *text_tools
   code.bugfix: *text_tools
   code.sql: *text_tools

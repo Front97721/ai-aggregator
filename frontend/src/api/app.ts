@@ -2,8 +2,9 @@
 import { API_BASE } from '../config'
 import { ApiError, getToken, request } from './request'
 import type {
-  AssetItem, AssetList, ConversationDetail, ConversationItem, FeedbackItem,
-  FolderItem, ModelPrefItem, OrderItem, PromptFavorite, QuotaPack, UserStats,
+  AssetItem, AssetList, ConversationDetail, ConversationItem, DigitalAvatar,
+  DigitalHumanJob, DigitalVoice, FeedbackItem, FolderItem, ModelPrefItem, OrderItem,
+  PresetVoice, PromptFavorite, QuotaPack, UserStats,
 } from './types'
 
 /* ---------- 上传 ---------- */
@@ -119,4 +120,37 @@ export function listModelPrefs(): Promise<ModelPrefItem[]> {
 }
 export function saveModelPref(capability: string, modelId: string): Promise<{ success: boolean }> {
   return request({ url: '/me/model-prefs', method: 'PUT', data: { capability, modelId } })
+}
+
+/* ---------- 数字人 ---------- */
+export function listDigitalAvatars(): Promise<DigitalAvatar[]> {
+  return request<DigitalAvatar[]>({ url: '/digital/avatars' })
+}
+export function createDigitalAvatar(name: string, fileKey: string): Promise<DigitalAvatar> {
+  return request<DigitalAvatar>({ url: '/digital/avatars', method: 'POST', data: { name, fileKey } })
+}
+export function deleteDigitalAvatar(id: number): Promise<{ success: boolean }> {
+  return request({ url: `/digital/avatars/${id}`, method: 'DELETE' })
+}
+
+export function listDigitalVoices(): Promise<DigitalVoice[]> {
+  return request<DigitalVoice[]>({ url: '/digital/voices' })
+}
+export function listPresetVoices(): Promise<PresetVoice[]> {
+  return request<PresetVoice[]>({ url: '/digital/preset-voices' })
+}
+export function createDigitalVoice(name: string, fileKey: string, refText: string): Promise<DigitalVoice> {
+  return request<DigitalVoice>({ url: '/digital/voices', method: 'POST', data: { name, fileKey, refText } })
+}
+export function deleteDigitalVoice(id: number): Promise<{ success: boolean }> {
+  return request({ url: `/digital/voices/${id}`, method: 'DELETE' })
+}
+
+export function createDigitalHuman(data: {
+  avatarId: number; voiceUri: string; voiceName: string; script: string
+}): Promise<DigitalHumanJob> {
+  return request<DigitalHumanJob>({ url: '/digital/human', method: 'POST', data })
+}
+export function listDigitalHumanJobs(page = 1, pageSize = 10): Promise<DigitalHumanJob[]> {
+  return request<DigitalHumanJob[]>({ url: `/digital/human?page=${page}&pageSize=${pageSize}` })
 }

@@ -147,3 +147,32 @@ export interface OrderItem {
 export interface QuotaPack { id: string; name: string; quota: number; price: number }
 export interface UserStats { works: number; generations: number; favorites: number; quotaTotal: number }
 export interface ModelPrefItem { capability: string; name: string; modelId: string | null }
+
+/* ---------- 数字人 ---------- */
+export interface DigitalAvatar {
+  id: number
+  name: string
+  imageUrl: string
+  createdAt: string | null
+}
+
+export interface DigitalVoice {
+  id: number
+  name: string
+  voiceUri: string
+  createdAt: string | null
+}
+
+export interface PresetVoice { name: string; uri: string }
+
+export interface DigitalHumanJob {
+  id: number
+  avatarId: number
+  avatarUrl: string
+  voiceName: string
+  script: string
+  audioUrl: string
+  videoUrl: string
+  status: string
+  createdAt: string | null
+}

@@ -51,12 +51,23 @@ export const CAPABILITIES: CapabilityItem[] = [
   { id: 'document.pdf_qa', name: 'PDF 问答', desc: '文档内容提问', icon: 'file', group: 'office', theme: 'teal', enabled: true },
   { id: 'code.helper', name: '代码助手', desc: '生成与解释代码', icon: 'code', group: 'office', theme: 'purple', enabled: true },
   { id: 'code.bugfix', name: 'Bug 诊断', desc: '定位并修复异常', icon: 'bug', group: 'office', theme: 'blue', enabled: true },
-  { id: 'code.sql', name: 'SQL 生成', desc: '自然语言转查询', icon: 'database', group: 'office', theme: 'indigo', enabled: true }
+  { id: 'code.sql', name: 'SQL 生成', desc: '自然语言转查询', icon: 'database', group: 'office', theme: 'indigo', enabled: true },
+  // 数字人
+  { id: 'digital.avatar_clone', name: '形象克隆', desc: '照片生成数字形象', icon: 'user', group: 'image', theme: 'teal', enabled: true },
+  { id: 'digital.voice_clone', name: '声音克隆', desc: '参考音频复刻音色', icon: 'mic', group: 'video', theme: 'purple', enabled: true },
+  { id: 'text.copywriting', name: '文案创作', desc: '一键生成营销文案', icon: 'edit', group: 'text', theme: 'blue', enabled: true },
+  { id: 'digital.human', name: '生成数字人', desc: '形象与声音合成视频', icon: 'videoplay', group: 'video', theme: 'indigo', enabled: true }
 ]
 
 /** 创作页 2×2 主能力卡片 */
 export const FEATURED: CapabilityItem[] = [
   CAPABILITIES[0], CAPABILITIES[1], CAPABILITIES[4], CAPABILITIES[5]
+]
+
+/** 创作页四宫格：左右滑动切换 2 页，每页 4 个能力 */
+export const FEATURED_PAGES: CapabilityItem[][] = [
+  FEATURED,
+  [CAPABILITIES[16], CAPABILITIES[17], CAPABILITIES[18], CAPABILITIES[19]]
 ]
 
 /** 创作页「常用工具」两行宫格 */
@@ -69,10 +80,19 @@ export function byGroup(group: GroupKey): CapabilityItem[] {
   return CAPABILITIES.filter(c => c.group === group)
 }
 
-/** 能力入口跳转：AI 助手走对话页，其余已接入能力走三段式任务页。 */
+/** 能力入口跳转：AI 助手走对话页，数字人走专属页，其余走三段式任务页。 */
 export function openCapability(item: CapabilityItem): void {
   if (item.id === 'text.chat') {
     uni.redirectTo({ url: '/pages/assistant/assistant' })
+    return
+  }
+  const digitalRoutes: Record<string, string> = {
+    'digital.avatar_clone': '/pages/digital/avatar',
+    'digital.voice_clone': '/pages/digital/voice',
+    'digital.human': '/pages/digital/human'
+  }
+  if (digitalRoutes[item.id]) {
+    uni.navigateTo({ url: digitalRoutes[item.id] })
     return
   }
   if (item.enabled) {
