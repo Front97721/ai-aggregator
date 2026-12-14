@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onReachBottom, onShow } from '@dcloudio/uni-app'
 import Icon from '../../components/Icon.vue'
 import TabBar from '../../components/TabBar.vue'
 import {
@@ -18,6 +18,10 @@ const folderId = ref<number | null>(null)
 const multi = ref(false)
 const selected = ref<number[]>([])
 const loading = ref(false)
+const loadingMore = ref(false)
+const page = ref(1)
+const hasMore = ref(true)
+const PAGE_SIZE = 10
 const showFolders = ref(false)
 const showNewFolder = ref(false)
 const folderName = ref('')
@@ -26,21 +30,64 @@ const heights = [180, 210, 168, 196, 224, 172]
 const shown = computed(() => items.value)
 
 onShow(() => { load() })
+onReachBottom(() => { loadMore() })
 
-async function load() {
-  loading.value = true
+// H5 下页面滚动为 window，补充 window 滚动监听，确保触底一定能触发分页
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scroll', onWindowScroll, { passive: true })
+  }
+})
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('scroll', onWindowScroll)
+  }
+})
+
+function onWindowScroll() {
+  const doc = document.documentElement
+  if (window.innerHeight + window.scrollY >= doc.scrollHeight - 120) {
+    loadMore()
+  }
+}
+
+async function load(reset = true) {
+  if (reset) {
+    page.value = 1
+    hasMore.value = true
+    items.value = []
+    selected.value = []
+  }
+  loading.value = reset
   try {
-    const params: Record<string, string | number | boolean> = {}
+    const params: Record<string, string | number | boolean> = {
+      page: page.value, pageSize: PAGE_SIZE
+    }
     if (tab.value === '图片') params.type = 'image'
     if (tab.value === '视频') params.type = 'video'
     if (tab.value === '收藏') params.favorite = true
     if (tab.value === '最近') params.recent = true
     if (folderId.value !== null) params.folderId = folderId.value
     const res = await listAssets(params)
-    items.value = res.items
+    items.value = reset ? res.items : items.value.concat(res.items)
     stats.value = res.stats
-    folders.value = await listFolders()
-  } catch { /* 登录态由 request 统一处理 */ } finally { loading.value = false }
+    hasMore.value = res.hasMore
+    page.value = res.page
+    if (reset) folders.value = await listFolders()
+  } catch { /* 登录态由 request 统一处理 */ } finally {
+    loading.value = false
+  }
+}
+
+async function loadMore() {
+  if (!hasMore.value || loading.value || loadingMore.value) return
+  loadingMore.value = true
+  page.value += 1
+  try {
+    await load(false)
+  } finally {
+    loadingMore.value = false
+  }
 }
 
 function switchTab(t: typeof tabs[number]) {
@@ -276,6 +323,12 @@ async function moveSelected(folder: FolderItem | null) {
       </view>
     </view>
 
+    <view v-if="shown.length" class="load-more" @tap="hasMore && !loadingMore && loadMore()">
+      <text v-if="loadingMore" class="muted">加载中…</text>
+      <text v-else-if="!hasMore" class="muted">没有更多了</text>
+      <text v-else class="muted">上拉加载更多</text>
+    </view>
+
     <view v-if="!shown.length && !loading" class="empty">
       <Icon name="folder" :size="40" />
       <text class="empty-text">还没有作品，去创作页生成第一张图吧</text>
@@ -376,6 +429,7 @@ async function moveSelected(folder: FolderItem | null) {
 .saved { position: absolute; right: 8px; top: 8px; font-size: 10px; color: #2fe0a8; background: rgba(8, 24, 22, .7); padding: 3px 7px; border-radius: 6px; }
 .check-badge { position: absolute; left: 8px; top: 8px; width: 20px; height: 20px; border-radius: 50%; background: rgba(10,20,35,.7); display: flex; align-items: center; justify-content: center; }
 .check-badge.on { background: #2fe0a8; }
+.load-more { display: flex; justify-content: center; padding: 16px 0 4px; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 70px 0; }
 .empty-text { font-size: 12px; color: #8b97ab; }
 .action-bar {

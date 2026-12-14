@@ -39,7 +39,7 @@ async function submit() {
       <text class="faq-title">常见问题</text>
       <text class="faq-item">· 生成失败提示「配额不足」：到「支付管理」补充额度后可继续。</text>
       <text class="faq-item">· 视频生成较慢：任务在后台执行，可离开页面，稍后在「素材」查看。</text>
-      <text class="faq-item">· 模型不可用：确认后端 .env 已配置 SILICONFLOW_API_KEY，且密钥未过期。</text>
+      <text class="faq-item">· 模型不可用：可以提交反馈，我们会加急处理。</text>
     </view>
 
     <view class="form card">

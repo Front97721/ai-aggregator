@@ -61,7 +61,7 @@ input, textarea { color: #eef3f8; }
   border-radius: 18px;
   box-sizing: border-box;
 }
-.section-title { font-size: 16px; font-weight: 600; margin: 22px 0 12px; }
+.section-title { display: block; font-size: 16px; font-weight: 600; margin: 22px 0 12px; }
 .muted { color: var(--muted); font-size: 12px; }
 .row { display: flex; align-items: center; }
 .between { display: flex; align-items: center; justify-content: space-between; }

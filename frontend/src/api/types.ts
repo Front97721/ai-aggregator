@@ -103,7 +103,13 @@ export interface AssetItem {
 
 export interface AssetStats { works: number; favorites: number; recent: number }
 
-export interface AssetList { items: AssetItem[]; stats: AssetStats }
+export interface AssetList {
+  items: AssetItem[]
+  stats: AssetStats
+  page: number
+  pageSize: number
+  hasMore: boolean
+}
 
 export interface FolderItem { id: number; name: string; count: number; createdAt: string | null }
 

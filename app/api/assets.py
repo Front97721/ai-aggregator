@@ -45,27 +45,40 @@ def _stats(db: Session, user_id: int) -> AssetStats:
     return AssetStats(works=int(works), favorites=int(favorites), recent=int(recent))
 
 
-@router.get("", response_model=AssetListResponse, summary="素材列表（支持类型/收藏/最近/文件夹筛选）")
+@router.get("", response_model=AssetListResponse, summary="素材列表（分页，默认每页 10 条）")
 def list_assets(
     type: str | None = Query(default=None),
     favorite: bool | None = Query(default=None),
     recent: bool = Query(default=False),
     folderId: int | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=10, ge=1, le=50),
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    stmt = select(Asset).where(Asset.user_id == user.id)
+    conds = [Asset.user_id == user.id]
     if type:
-        stmt = stmt.where(Asset.type == type)
+        conds.append(Asset.type == type)
     if favorite:
-        stmt = stmt.where(Asset.favorite.is_(True))
+        conds.append(Asset.favorite.is_(True))
     if folderId is not None:
-        stmt = stmt.where(Asset.folder_id == folderId)
-    stmt = stmt.order_by(Asset.id.desc())
-    if recent:
-        stmt = stmt.limit(12)
+        conds.append(Asset.folder_id == folderId)
+
+    total = db.execute(select(func.count()).select_from(Asset).where(*conds)).scalar() or 0
+    stmt = (
+        select(Asset).where(*conds)
+        .order_by(Asset.id.desc())
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+    )
     rows = db.execute(stmt).scalars().all()
-    return AssetListResponse(items=[_view(a) for a in rows], stats=_stats(db, user.id))
+    return AssetListResponse(
+        items=[_view(a) for a in rows],
+        stats=_stats(db, user.id),
+        page=page,
+        pageSize=pageSize,
+        hasMore=page * pageSize < int(total),
+    )
 
 
 @router.post("", response_model=AssetView, summary="登记上传素材")

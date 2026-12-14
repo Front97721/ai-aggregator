@@ -180,6 +180,9 @@ class AssetStats(BaseModel):
 class AssetListResponse(BaseModel):
     items: list[AssetView]
     stats: AssetStats
+    page: int = 1
+    pageSize: int = 10
+    hasMore: bool = False
 
 
 class CreateAssetRequest(BaseModel):
