@@ -213,8 +213,16 @@ function useForHuman(a: DigitalAvatar) {
 }
 
 function playVideo(url: string) {
-  if (typeof window !== 'undefined') { window.open(url, '_blank'); return }
-  uni.previewMedia({ sources: [{ url, type: 'video' }] })
+  // #ifdef H5
+  window.open(url, '_blank')
+  // #endif
+  // #ifndef H5
+  if (typeof (uni as any).previewMedia === 'function') {
+    (uni as any).previewMedia({ sources: [{ url, type: 'video' }] })
+  } else {
+    uni.showToast({ icon: 'none', title: '请长按下载或到素材中查看' })
+  }
+  // #endif
 }
 
 function remove(a: DigitalAvatar) {
@@ -235,28 +243,31 @@ function remove(a: DigitalAvatar) {
 
 function download(url: string) {
   uni.showLoading({ title: '下载中…' })
-  if (typeof window !== 'undefined') {
-    fetch(url).then((r) => r.blob()).then((blob) => {
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `avatar-${Date.now()}.png`
-      a.click()
-      URL.revokeObjectURL(a.href)
-      uni.showToast({ icon: 'none', title: '已开始下载' })
-    }).catch(() => uni.showToast({ icon: 'none', title: '下载失败' }))
-      .finally(() => uni.hideLoading())
-    return
-  }
+  // #ifdef H5
+  fetch(url).then((r) => r.blob()).then((blob) => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `avatar-${Date.now()}.png`
+    a.click()
+    URL.revokeObjectURL(a.href)
+    uni.showToast({ icon: 'none', title: '已开始下载' })
+  }).catch(() => uni.showToast({ icon: 'none', title: '下载失败' }))
+    .finally(() => uni.hideLoading())
+  // #endif
+  // #ifndef H5
   uni.downloadFile({
-    url, success: (res) => {
+    url,
+    success: (res) => {
       uni.saveImageToPhotosAlbum({
         filePath: res.tempFilePath,
         success: () => uni.showToast({ icon: 'none', title: '已保存到相册' }),
         fail: () => uni.showToast({ icon: 'none', title: '保存失败' })
       })
     },
+    fail: () => uni.showToast({ icon: 'none', title: '下载失败' }),
     complete: () => uni.hideLoading()
   })
+  // #endif
 }
 </script>
 

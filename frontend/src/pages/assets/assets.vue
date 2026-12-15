@@ -33,15 +33,12 @@ onShow(() => { load() })
 onReachBottom(() => { loadMore() })
 
 // H5 下页面滚动为 window，补充 window 滚动监听，确保触底一定能触发分页
+// #ifdef H5
 onMounted(() => {
-  if (typeof window !== 'undefined') {
-    window.addEventListener('scroll', onWindowScroll, { passive: true })
-  }
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
 })
 onUnmounted(() => {
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('scroll', onWindowScroll)
-  }
+  window.removeEventListener('scroll', onWindowScroll)
 })
 
 function onWindowScroll() {
@@ -50,6 +47,7 @@ function onWindowScroll() {
     loadMore()
   }
 }
+// #endif
 
 async function load(reset = true) {
   if (reset) {

@@ -138,9 +138,9 @@ function showAgreement(name: string) {
 
       <view class="btn-primary submit-btn" :class="{ 'btn-disabled': loading }" @tap="submit">{{ submitText }}</view>
 
-      <view class="footer-hint">
+      <!-- <view class="footer-hint">
         <text>首次使用请切换到「注册」创建账号。</text>
-      </view>
+      </view> -->
     </view>
 
     <text class="footer">登录即代表你同意平台服务条款 · AI 生成内容请合规使用</text>

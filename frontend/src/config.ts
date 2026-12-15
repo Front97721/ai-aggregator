@@ -1,6 +1,17 @@
-/** 全局配置。开发环境指向本地后端；生产改为阿里云 SLB 域名。 */
-export const API_BASE: string = 'http://localhost:8000/api/v1'
-export const WS_BASE: string = 'ws://localhost:8000/api/v1'
+/** 全局配置：H5 生产走同源子路径；App 端无同源，走公网 ECS 地址；H5 本地开发走 localhost:8000。 */
+const PUBLIC_API = 'http://8.163.138.131/ai-agg/api/v1'
+const PUBLIC_WS = 'ws://8.163.138.131/ai-agg/api/v1'
+
+let apiBase = PUBLIC_API
+let wsBase = PUBLIC_WS
+// #ifdef H5
+apiBase = import.meta.env.PROD ? `${import.meta.env.BASE_URL}api/v1` : 'http://localhost:8000/api/v1'
+wsBase = import.meta.env.PROD
+  ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${import.meta.env.BASE_URL}api/v1`
+  : 'ws://localhost:8000/api/v1'
+// #endif
+export const API_BASE: string = apiBase
+export const WS_BASE: string = wsBase
 
 /** 错误码 → 统一中文提示（7.3：禁止直接展示后端英文错误）。 */
 export const ERROR_MESSAGES: Record<string, string> = {

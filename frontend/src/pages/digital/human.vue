@@ -588,28 +588,31 @@ function playJob(j: DigitalHumanJob) {
 
 function download(url: string) {
   uni.showLoading({ title: '下载中…' })
-  if (typeof window !== 'undefined') {
-    fetch(url).then((r) => r.blob()).then((blob) => {
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `digital-human-${Date.now()}.mp4`
-      a.click()
-      URL.revokeObjectURL(a.href)
-      uni.showToast({ icon: 'none', title: '已开始下载' })
-    }).catch(() => uni.showToast({ icon: 'none', title: '下载失败' }))
-      .finally(() => uni.hideLoading())
-    return
-  }
+  // #ifdef H5
+  fetch(url).then((r) => r.blob()).then((blob) => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `digital-human-${Date.now()}.mp4`
+    a.click()
+    URL.revokeObjectURL(a.href)
+    uni.showToast({ icon: 'none', title: '已开始下载' })
+  }).catch(() => uni.showToast({ icon: 'none', title: '下载失败' }))
+    .finally(() => uni.hideLoading())
+  // #endif
+  // #ifndef H5
   uni.downloadFile({
-    url, success: (res) => {
+    url,
+    success: (res) => {
       uni.saveVideoToPhotosAlbum({
         filePath: res.tempFilePath,
         success: () => uni.showToast({ icon: 'none', title: '已保存到相册' }),
         fail: () => uni.showToast({ icon: 'none', title: '保存失败' })
       })
     },
+    fail: () => uni.showToast({ icon: 'none', title: '下载失败' }),
     complete: () => uni.hideLoading()
   })
+  // #endif
 }
 </script>
 
